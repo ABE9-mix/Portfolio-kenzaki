@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VENUS — A Study in Surface</title>
+<meta name="description" content="个人品牌介绍：以维纳斯石膏扫描为载体的形式研究。视觉系统、交互原型、硬件与触感。">
+<meta name="theme-color" content="#d9241a">
+<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./css/staggered-menu.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="ascii" aria-hidden="true"></canvas>
+<div id="deco" aria-hidden="true">
+  <div class="d-ring"></div>
+  <div class="d-dots"></div>
+  <div class="d-vline"></div>
+  <div class="d-cross"></div>
+  <div class="d-ticks"></div>
+  <div class="d-arc"></div>
+</div>
+
+<div id="stage"><canvas id="view"></canvas></div>
+
+<header class="top">
+  <span class="mark">YG</span>
+  <span class="grow"></span>
+  <span class="t4">VENUS / SCAN → WEB</span>
+  <span class="t4 num" id="progressLabel">00</span>
+</header>
+
+<main>
+
+  <section class="panel" id="p1">
+    <div class="col">
+      <p class="eyebrow"><b>01</b> Index</p>
+      <p class="t2 top-sub">维纳斯 · 石膏研究</p>
+      <div class="rule"></div>
+      <p class="t3 lede">
+        A study in light, surface and stillness.
+        <span>光影、质地与静止 —— 个人作品集的第一组样本。</span>
+      </p>
+      <ul class="idx">
+        <li><span class="n">01</span><span>视觉系统</span></li>
+        <li><span class="n">02</span><span>交互原型</span></li>
+        <li><span class="n">03</span><span>硬件与触感</span></li>
+      </ul>
+      <p class="t4 scroll">Scroll ↓</p>
+    </div>
+
+    <h1 class="hero-title" aria-label="VENUS">
+      <svg viewBox="0 0 1000 170" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <text x="0" y="146" textLength="1000" lengthAdjust="spacingAndGlyphs">VENUS</text>
+      </svg>
+    </h1>
+  </section>
+
+  <!-- 过渡屏：给相机动画留出滚动距离 -->
+  <div class="gap" id="gap1" aria-hidden="true">
+    <span class="t4">— 02</span>
+  </div>
+
+  <section class="panel" id="p2">
+    <div class="col">
+      <p class="eyebrow"><b>02</b> Structure</p>
+      <h2 class="t1 sm">FORM<br>FUNCTION</h2>
+      <p class="t2">形式，与功能</p>
+      <div class="rule"></div>
+      <ol class="rows">
+        <li>
+          <span class="n">01</span>
+          <h3>Visual System</h3>
+          <p>色阶、字阶、栅格与组件。一套能自我约束的基础层。</p>
+        </li>
+        <li>
+          <span class="n">02</span>
+          <h3>Interactive Prototype</h3>
+          <p>把静态稿做成能点的东西。滚动、转场、状态机。</p>
+        </li>
+        <li>
+          <span class="n">03</span>
+          <h3>Hardware &amp; Touch</h3>
+          <p>屏幕之外的一层 —— 电机、传感、实体反馈。</p>
+        </li>
+      </ol>
+      <p class="t4 note">Model 3D scan · 2,825,140 → 90,403 tris · three.js r187</p>
+    </div>
+  </section>
+
+
+  <!-- 03 黑卡：左文右图 -->
+  <section class="panel dark" id="p3">
+    <div class="split">
+      <div class="split-text">
+        <p class="eyebrow"><b>03</b> Archive</p>
+        <h2 class="t1 sm">ARCHIVE</h2>
+        <p class="t2">档案，与方法</p>
+        <div class="rule"></div>
+        <p class="t3 lede">
+          Selected works, 2023—2026.
+          <span>选作档案 —— 尺寸、材质与工艺的记录。</span>
+        </p>
+        <ol class="rows">
+          <li>
+            <span class="n">R1</span>
+            <h3>Plaster Series</h3>
+            <p>石膏翻模与扫描重建，2024。</p>
+          </li>
+          <li>
+            <span class="n">R2</span>
+            <h3>Typographic Grid</h3>
+            <p>栅格系统与字阶实验，2025。</p>
+          </li>
+          <li>
+            <span class="n">R3</span>
+            <h3>Haptic Knob</h3>
+            <p>力反馈旋钮的实体交互，2026。</p>
+          </li>
+        </ol>
+      </div>
+      <div class="split-media">
+        <figure class="ph">
+          <span>IMAGE 01</span>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 黑卡：满幅图 + 叠加大标题 -->
+  <section class="panel dark" id="p4">
+    <div class="feature">
+      <figure class="ph ph-hero">
+        <span>IMAGE 02</span>
+      </figure>
+      <div class="feature-copy">
+        <h2 class="feature-title">FORM<br>STUDY</h2>
+        <p class="feature-sub">形式研究 · 2026</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="panel dark" id="pf">
+    <div class="col">
+      <p class="eyebrow"><b>05</b> Contact</p>
+      <h2 class="t1 sm">GET IN<br>TOUCH</h2>
+      <p class="t2">保持联系</p>
+      <div class="rule"></div>
+      <dl class="contact">
+        <dt class="t4">Mail</dt><dd><a href="mailto:hello@example.com">hello@example.com</a></dd>
+        <dt class="t4">Web</dt><dd><a href="#">example.com</a></dd>
+        <dt class="t4">Social</dt><dd><a href="#">@placeholder</a></dd>
+      </dl>
+      <div class="rule thin"></div>
+      <p class="t4 colophon">
+        Camera animation authored in Blender, 1–48f @ 24fps.<br>
+        Scroll drives the timeline. No orbit controls.<br>
+        <span class="dim">© 2026 — 占位版权信息</span>
+      </p>
+    </div>
+  </footer>
+
+</main>
+
+<div id="loader">Loading sculpture…</div>
+
+<script type="module" src="./js/background.js"></script>
+<script type="module" src="./js/main.js"></script>
+<script type="module" src="./js/menu.js"></script>
+<script type="module" src="./js/scroll.js"></script>
+</body>
+</html>

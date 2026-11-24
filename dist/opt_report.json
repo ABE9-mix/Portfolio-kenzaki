@@ -1,0 +1,21 @@
+{
+ "tris_before": 2825140,
+ "tris_after": 90403,
+ "verts_after": 47302,
+ "glb_mb": 3.522,
+ "tex": "F:\\deepseek\\venus-web\\dist\\venus_diffuse.jpg",
+ "ratio": 0.032,
+ "log": [
+  "[opt]    0.0s  file=C:\\Users\\ABE9\\.dsh\\attachments\\v1\\files\\96\\96330606ca5fdd07958a3c69ddcf6cde396a6ff9825f52594e5bc222cd33677b\\venus.blend",
+  "[opt]    0.0s  purged orphans",
+  "[opt]    0.0s  target mesh: venus  verts=1414756 polys=2825140",
+  "[opt]   30.4s  decimated -> verts=47302 polys=90403",
+  "[opt]   30.5s  tris 2825140 -> 90403 (3.20%)",
+  "[opt]   30.5s  dissolved degenerate",
+  "[opt]   31.1s  texture: venus_u1_v1_diffuse.png 8192x8192 packed=False",
+  "[opt]   31.4s  resized -> 2048x2048",
+  "[opt]   31.5s  saved texture 421 KB",
+  "[opt]   31.5s  material tuned: venus_u1_v1",
+  "[opt]   32.0s  exported F:\\deepseek\\venus-web\\dist\\venus.glb  3.52 MB"
+ ]
+}

@@ -1,0 +1,17 @@
+# 调试产物：无头浏览器截图 / Blender 预览帧
+shots/
+preview/
+
+# 依赖与系统文件
+node_modules/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 编辑器
+.vscode/
+.idea/
+
+# 临时
+*.log
+*.tmp

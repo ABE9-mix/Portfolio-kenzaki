@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shader Lab — 像素化 / 半调 对照</title>
+<style>
+  :root{
+    --red:#d9241a; --paper:#fff3ee; --ink:#7d110b;
+    --mono:'JetBrains Mono','Cascadia Mono','SF Mono',Consolas,monospace;
+    --sans:'Inter','Helvetica Neue',Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--red);color:#fff;font-family:var(--sans);overflow:hidden}
+  #view{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #asciiHost{position:fixed;inset:0;display:none;background:var(--red);overflow:hidden}
+  #asciiHost table{margin:0;border-collapse:collapse}
+
+  .bar{
+    position:fixed;left:0;right:0;bottom:0;z-index:20;
+    display:flex;flex-wrap:wrap;gap:6px;align-items:center;
+    padding:11px 16px;background:rgba(20,17,20,.94);
+    border-top:1px solid rgba(255,255,255,.12);
+  }
+  .bar button{
+    font:600 10.5px/1 var(--mono);letter-spacing:.09em;text-transform:uppercase;
+    color:#e9e2df;background:transparent;border:1px solid rgba(255,255,255,.22);
+    padding:9px 11px;cursor:pointer;border-radius:2px;transition:.18s;
+  }
+  .bar button:hover{border-color:rgba(255,255,255,.5)}
+  .bar button.on{background:var(--red);border-color:var(--red);color:#fff}
+  .bar label{display:flex;align-items:center;gap:6px;font:500 9.5px/1 var(--mono);letter-spacing:.1em;color:#a89e9a;text-transform:uppercase}
+  .bar input[type=range]{width:96px;accent-color:var(--red)}
+
+  #info{
+    position:fixed;left:16px;top:14px;z-index:20;max-width:min(480px,64vw);
+    padding:11px 13px;background:rgba(20,17,20,.9);border:1px solid rgba(255,255,255,.12);
+    border-radius:2px;
+  }
+  #info h1{margin:0 0 5px;font-size:11.5px;font-weight:700;letter-spacing:.05em}
+  #info .src{margin:0 0 5px;font:500 9.5px/1.5 var(--mono);color:#f08a7f;word-break:break-all}
+  #info .desc{margin:0;font-size:11px;line-height:1.6;color:#b9aeaa}
+  #stat{position:fixed;right:16px;top:14px;z-index:20;font:500 9.5px/1 var(--mono);letter-spacing:.12em;color:rgba(255,243,238,.65)}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three.module.js",
+  "three/addons/": "./vendor/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="asciiHost"></div>
+
+<div id="info">
+  <h1 id="iTitle">—</h1>
+  <p class="src" id="iSrc">—</p>
+  <p class="desc" id="iDesc">—</p>
+</div>
+<div id="stat"></div>
+
+<div class="bar" id="bar">
+  <label>Size <input id="size" type="range" min="1" max="20" step="0.5" value="5"></label>
+  <label>Angle <input id="angle" type="range" min="0" max="90" step="1" value="0"></label>
+  <label>Edge <input id="edge" type="range" min="0" max="1" step="0.05" value="0.3"></label>
+  <label>MaskA <input id="maskA" type="range" min="0" max="100" step="1" value="30"></label>
+  <label>MaskB <input id="maskB" type="range" min="0" max="100" step="1" value="78"></label>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { HalftonePass } from 'three/addons/postprocessing/HalftonePass.js';
+import { RenderPixelatedPass } from 'three/addons/postprocessing/RenderPixelatedPass.js';
+import { DotScreenShader } from 'three/addons/shaders/DotScreenShader.js';
+
+/* ───────────────────────── 渲染器 ───────────────────────── */
+const canvas = document.querySelector('#view');
+const asciiHost = document.querySelector('#asciiHost');
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.AgXToneMapping || THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.02;
+renderer.setClearColor(0xd9241a, 1);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xd9241a);
+
+let camera = new THREE.PerspectiveCamera(26, 1, 0.05, 200);
+window.__HFOV = (2 * Math.atan(36 / 2 / 100)) * 180 / Math.PI;   // Blender 36mm/100mm
+
+/* ───────────────────────── 灯光 ───────────────────────── */
+const key = new THREE.DirectionalLight(0xffffff, 2.45);
+const fill = new THREE.DirectionalLight(0xe8efff, 1.05);
+const rim = new THREE.DirectionalLight(0xffd6c0, 0.9);
+const back = new THREE.DirectionalLight(0xfff2e6, 1.3);
+const amb = new THREE.HemisphereLight(0xfff4ef, 0x5a1a12, 1.15);
+scene.add(key, fill, rim, back, amb);
+scene.add(key.target, fill.target, rim.target, back.target);
+
+let model = null;
+const center = new THREE.Vector3(0, 3.4, 0);
+
+/* ───────────────── 当前自定义马赛克 ───────────────── */
+const custom = {
+  rt: new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: true }),
+  scene: new THREE.Scene(),
+  cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1),
+};
+custom.rt.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
+custom.rt.depthTexture.format = THREE.DepthFormat;
+custom.rt.depthTexture.minFilter = THREE.NearestFilter;
+custom.rt.depthTexture.magFilter = THREE.NearestFilter;
+
+custom.mat = new THREE.ShaderMaterial({
+  uniforms: {
+    tDiffuse: { value: custom.rt.texture },
+    tDepth: { value: custom.rt.depthTexture },
+    uRes: { value: new THREE.Vector2(1, 1) },
+    uCell: { value: 10 },
+    uInk: { value: new THREE.Color(0.72, 0.045, 0.030) },
+    uPaper: { value: new THREE.Color(0.99, 0.93, 0.90) },
+  },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`,
+  fragmentShader: `
+    precision highp float;
+    uniform sampler2D tDiffuse, tDepth; uniform vec2 uRes;
+    uniform float uCell; uniform vec3 uInk, uPaper;
+    varying vec2 vUv;
+    void main(){
+      vec2 g = max(floor(uRes / uCell), vec2(1.));
+      vec2 idx = floor(vUv * g);
+      vec2 cuv = (idx + .5) / g;
+      vec4 c = texture2D(tDiffuse, cuv);
+      float lum = dot(c.rgb, vec3(.2126,.7152,.0722));
+      float tone = floor(clamp((lum - .10) * 1.7, 0., 1.) * 4. + .5) / 4.;
+      vec3 flatc = mix(uInk, uPaper, tone);
+      float depth = texture2D(tDepth, cuv).x;
+      float m = step(depth, 0.99995);
+      gl_FragColor = vec4(mix(texture2D(tDiffuse, vUv).rgb, flatc, m), 1.0);
+    }
+  `,
+  depthTest: false, depthWrite: false,
+});
+custom.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), custom.mat));
+
+
+/* ───────── 自建：圆形半调 + 渐变遮罩 ───────── */
+const grad = {
+  rt: new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: true }),
+  scene: new THREE.Scene(),
+  cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1),
+};
+grad.mat = new THREE.ShaderMaterial({
+  uniforms: {
+    tDiffuse: { value: grad.rt.texture },
+    uRes: { value: new THREE.Vector2(1, 1) },
+    uCell: { value: 11.5 },
+    uAngle: { value: 0.26 },
+    uMaskA: { value: 0.30 },
+    uMaskB: { value: 0.78 },
+    uInk: { value: new THREE.Color(0.80, 0.075, 0.045) },
+    uPaper: { value: new THREE.Color(0.985, 0.945, 0.925) },
+  },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`,
+  fragmentShader: `
+    precision highp float;
+    uniform sampler2D tDiffuse;
+    uniform vec2 uRes;
+    uniform float uCell, uAngle, uMaskA, uMaskB;
+    uniform vec3 uInk, uPaper;
+    varying vec2 vUv;
+
+    void main(){
+      vec4 src = texture2D(tDiffuse, vUv);
+
+      // 屏幕角旋转 → 网点不是正交的，像印刷网角
+      float ca = cos(uAngle), sa = sin(uAngle);
+      mat2 R   = mat2(ca, -sa, sa, ca);
+      mat2 Ri  = mat2(ca,  sa, -sa, ca);
+
+      vec2 p      = R * (vUv * uRes);
+      vec2 cellId = floor(p / uCell);
+      vec2 ctr    = (cellId + 0.5) * uCell;      // 格心（旋转空间）
+      float dist  = length(p - ctr);
+
+      // 格心反算回 uv 取亮度
+      vec2 suv = (Ri * ctr) / uRes;
+      float lum = dot(texture2D(tDiffuse, clamp(suv, vec2(0.0), vec2(1.0))).rgb,
+                      vec3(0.2126, 0.7152, 0.0722));
+
+      // 点径 ∝ sqrt(亮度)：面积正比亮度，这是半调的核心
+      float r = sqrt(clamp(lum, 0.0, 1.0)) * uCell * 0.72;
+      float aa = 0.75;
+      float dotA = 1.0 - smoothstep(r - aa, r + aa, dist);   // 1 = 点在墨里
+
+      vec3 halftone = mix(uPaper, uInk, dotA);
+
+      // 渐变遮罩：左原图 → 右半调
+      float g = smoothstep(uMaskA, uMaskB, vUv.x);
+      gl_FragColor = vec4(mix(src.rgb, halftone, g), 1.0);
+    }
+  `,
+  depthTest: false, depthWrite: false,
+});
+grad.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), grad.mat));
+
+/* ───────────────── 官方 EffectComposer 链 ───────────────── */
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+
+const halftone = new HalftonePass({
+  shape: 4, radius: 4,
+  rotateR: 0, rotateG: 0, rotateB: 0,
+  scatter: 0, blending: 1, blendingMode: 1, greyscale: false,
+});
+composer.addPass(halftone);
+
+const dotPass = new ShaderPass(DotScreenShader);
+composer.addPass(dotPass);
+composer.addPass(new OutputPass());
+
+const pixelComposer = new EffectComposer(renderer);
+const pixelPass = new RenderPixelatedPass(5, scene, camera, {
+  normalEdgeStrength: 0.3, depthEdgeStrength: 0.4,
+});
+pixelComposer.addPass(pixelPass);
+pixelComposer.addPass(new OutputPass());
+
+/* ───────────────── 双色调（让所有模式共用同一基底） ───────────────── */
+function applyDuotone(mat) {
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <dithering_fragment>',
+      `#include <dithering_fragment>
+      {
+        float L = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+        float t = smoothstep(0.015, 0.54, L);
+        vec3 cDark = vec3(0.235, 0.045, 0.033);
+        vec3 cMid  = vec3(0.930, 0.330, 0.250);
+        vec3 cLite = vec3(0.975, 0.895, 0.865);
+        gl_FragColor.rgb = t < 0.5
+          ? mix(cDark, cMid, t * 2.0)
+          : mix(cMid, cLite, (t - 0.5) * 2.0);
+      }`
+    );
+  };
+  mat.needsUpdate = true;
+}
+
+/* ───────────────── 加载 ───────────────── */
+new GLTFLoader().load('./dist/venus.glb', (gltf) => {
+  model = gltf.scene;
+  scene.add(model);
+
+  model.traverse((o) => {
+    if (o.isCamera) { o.visible = false; return; }
+    if (!o.isMesh) return;
+    o.frustumCulled = false;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) {
+      if (!m) continue;
+      m.vertexColors = false;
+      if ('specularIntensity' in m) m.specularIntensity = 0.3;
+      if ('roughness' in m) m.roughness = Math.max(0.6, m.roughness ?? 0.6);
+      m.metalness = 0;
+      m.envMapIntensity = 0.5;
+      applyDuotone(m);
+    }
+  });
+
+  const box = new THREE.Box3().setFromObject(model);
+  box.getCenter(center);
+  const size = box.getSize(new THREE.Vector3());
+  const s = Math.max(size.x, size.y, size.z) || 2.4;
+
+  // 按包围盒自动构图：保证全身入画，不受 glTF 相机导出误差影响
+  model.traverse((o) => { if (o.isCamera) o.visible = false; });
+  camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 200);
+  const dist = (size.y / 2) / Math.tan(32 * Math.PI / 360) * 0.98;
+  camera.position.set(center.x, center.y + size.y * 0.02, center.z + dist);
+  camera.lookAt(center);
+  camera.updateProjectionMatrix();
+
+  // 关键：RenderPass / RenderPixelatedPass 在构造时就抓住了旧相机，必须换掉
+  composer.passes.forEach((p) => { if ('camera' in p) p.camera = camera; });
+  pixelPass.camera = camera;
+
+  const aim = (l, o) => { l.target.position.copy(center); l.position.copy(center).add(new THREE.Vector3(...o).multiplyScalar(s)); };
+  aim(key, [0.9, 1.15, 0.85]);
+  aim(fill, [-1.2, 0.25, 0.6]);
+  aim(rim, [-0.7, 0.5, -1.3]);
+  aim(back, [0.15, 1.1, -1.5]);
+
+  resize();
+  setMode('halftoneGrad');
+}, undefined, (e) => console.error(e));
+
+/* ───────────────── 模式 ───────────────── */
+const MODES = {
+  mosaic:        { btn: '当前实现',   title: '当前实现 · 自定义马赛克', src: 'js/main.js（本项目 post pass）',
+                   desc: '屏幕空间网格 + 5 档亮度量化 + 单色。size = 每格像素。' },
+  halftoneSquare:{ btn: '半调·方',    title: 'HalftoneShader · 方形',  src: 'three/addons/shaders/HalftoneShader.js（官方）',
+                   desc: 'shape=4 方形点阵，greyscale=true。size = radius，angle = 网角。' },
+  halftoneGrad:  { btn: '半调·渐变', title: '圆形半调 + 渐变遮罩（自建）', src: 'shader-lab.html 内联 shader',
+                   desc: '点径 = sqrt(亮度)×格宽，按网角旋转。左原图→右半调渐变过渡。maskA/maskB 控过渡区。' },
+  halftoneDot:   { btn: '半调·圆',    title: 'HalftoneShader · 圆点',  src: 'three/addons/shaders/HalftoneShader.js（官方）',
+                   desc: 'shape=1 圆点，经典印刷半调。size = radius，angle = 网角。' },
+  dotscreen:     { btn: 'DotScreen',  title: 'DotScreenShader',        src: 'three/addons/shaders/DotScreenShader.js（官方）',
+                   desc: '旋转点阵叠加，scale 控密度，angle 控网角。' },
+  pixelated:     { btn: '低分辨率',   title: 'RenderPixelatedPass',    src: 'three/addons/postprocessing/RenderPixelatedPass.js（官方）',
+                   desc: '真·低分辨率渲染 + depth/normal 描边。size = pixelSize，edge = 描边强度。' },
+  ascii:         { btn: 'ASCII',      title: 'AsciiEffect',            src: 'three/addons/effects/AsciiEffect.js（官方）',
+                   desc: 'DOM 表格实现的真 ASCII。极慢，仅作参考。' },
+};
+
+let mode = 'mosaic';
+let asciiEffect = null;
+
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('#bar button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
+
+  const info = MODES[m];
+  document.querySelector('#iTitle').textContent = info.title;
+  document.querySelector('#iSrc').textContent = info.src;
+  document.querySelector('#iDesc').textContent = info.desc;
+
+  canvas.style.display = m === 'ascii' ? 'none' : 'block';
+  asciiHost.style.display = m === 'ascii' ? 'block' : 'none';
+
+  if (m === 'ascii') {
+    if (!asciiEffect) {
+      asciiEffect = new AsciiEffect(renderer, ' .:-=+*#%@', { invert: true });
+      asciiEffect.domElement.style.color = '#fff3ee';
+      asciiEffect.domElement.style.backgroundColor = '#d9241a';
+      asciiHost.appendChild(asciiEffect.domElement);
+    }
+    resize();
+  } else {
+    resize();
+  }
+  applyParams();
+}
+
+/* ───────────────── 尺寸 ───────────────── */
+let VW = 1, VH = 1;
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  VW = w; VH = h;
+
+  renderer.setSize(w, h, false);
+  composer.setSize(w, h);
+  pixelComposer.setSize(w, h);
+
+  const dpr = renderer.getPixelRatio();
+  const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+  custom.rt.setSize(bw, bh);
+  custom.mat.uniforms.uRes.value.set(bw, bh);
+  grad.rt.setSize(bw, bh);
+  grad.mat.uniforms.uRes.value.set(bw, bh);
+
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+
+  if (asciiEffect) asciiEffect.setSize(w, h);
+}
+addEventListener('resize', resize);
+
+/* ───────────────── 参数 ───────────────── */
+const elSize = document.querySelector('#size');
+const elAngle = document.querySelector('#angle');
+const elEdge = document.querySelector('#edge');
+const elMaskA = document.querySelector('#maskA');
+const elMaskB = document.querySelector('#maskB');
+
+function applyParams() {
+  const size = parseFloat(elSize.value);
+  const angle = parseFloat(elAngle.value) * Math.PI / 180;
+  const edge = parseFloat(elEdge.value);
+
+  custom.mat.uniforms.uCell.value = size * 2;
+
+  halftone.uniforms.radius.value = size * 1.6;
+  halftone.uniforms.rotateR.value = angle;
+  halftone.uniforms.rotateG.value = angle;
+  halftone.uniforms.rotateB.value = angle;
+  halftone.uniforms.shape.value = mode === 'halftoneDot' ? 1 : 4;
+
+  grad.mat.uniforms.uCell.value = Math.max(4.0, size * 2.3);
+  grad.mat.uniforms.uAngle.value = angle;
+  grad.mat.uniforms.uMaskA.value = parseFloat(elMaskA.value) / 100;
+  grad.mat.uniforms.uMaskB.value = parseFloat(elMaskB.value) / 100;
+
+  dotPass.uniforms.scale.value = size * 0.16;
+  dotPass.uniforms.angle.value = angle;
+
+  pixelPass.pixelSize = Math.max(1, Math.round(size));
+  pixelPass.normalEdgeStrength = edge;
+  pixelPass.depthEdgeStrength = edge;
+  pixelPass.setSize(VW, VH);
+}
+[elSize, elAngle, elEdge, elMaskA, elMaskB].forEach((el) => el.addEventListener('input', applyParams));
+
+/* ───────────────── 渲染 ───────────────── */
+let t = 0;
+function tick() {
+  t += 0.0035;
+
+  if (mode === 'ascii' && asciiEffect) {
+    asciiEffect.render(scene, camera);
+  } else if (mode === 'mosaic') {
+    renderer.setRenderTarget(custom.rt);
+    renderer.setClearColor(0xd9241a, 1);
+    renderer.clear();
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    renderer.clear();
+    renderer.render(custom.scene, custom.cam);
+  } else if (mode === 'halftoneGrad') {
+    renderer.setRenderTarget(grad.rt);
+    renderer.setClearColor(0xd9241a, 1);
+    renderer.clear();
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    renderer.clear();
+    renderer.render(grad.scene, grad.cam);
+  } else if (mode === 'pixelated') {
+    pixelComposer.render();
+  } else {
+    halftone.enabled = (mode === 'halftoneSquare' || mode === 'halftoneDot');
+    dotPass.enabled  = (mode === 'dotscreen');
+    composer.render();
+  }
+
+  document.querySelector('#stat').textContent = `${mode.toUpperCase()} · ${VW}×${VH}`;
+  requestAnimationFrame(tick);
+}
+
+/* ───────────────── UI ───────────────── */
+const bar = document.querySelector('#bar');
+Object.entries(MODES).forEach(([k, v]) => {
+  const b = document.createElement('button');
+  b.textContent = v.btn;
+  b.dataset.mode = k;
+  b.onclick = () => setMode(k);
+  bar.insertBefore(b, bar.firstChild);
+});
+
+window.__lab = { grad, composer, halftone, dotPass, pixelComposer, pixelPass, renderer, scene, get camera(){return camera;} };
+resize();
+tick();
+</script>
+</body>
+</html>
