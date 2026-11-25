@@ -482,6 +482,22 @@ main {
   object-fit: contain;
 }
 
+/* 04 网点层：原来占位图的点阵，用渐变遮罩只留右半边 */
+.feature-dots {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(255, 243, 238, .55) 1.5px, transparent 1.6px),
+    radial-gradient(circle at 50% 50%, rgba(217, 36, 26, .55) 2.6px, transparent 2.7px);
+  background-size: 13px 13px, 26px 26px;
+  background-position: 0 0, 6.5px 6.5px;
+  /* 左边不盖图，向右逐渐显出来 */
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, transparent 74%, rgba(0,0,0,.4) 88%, #000 100%);
+  mask-image: linear-gradient(to right, transparent 0%, transparent 74%, rgba(0,0,0,.4) 88%, #000 100%);
+}
+
 /* 04 装饰：圆环 + 参考线，与 05 同一套语言 */
 .feature > .deco-ring {
   position: absolute;
@@ -502,7 +518,7 @@ main {
   bottom: 4%;
   height: 1px;
   background: rgba(255, 243, 238, .1);
-  z-index: 3;
+  z-index: 4;
   pointer-events: none;
 }
 
@@ -527,14 +543,14 @@ main {
   z-index: 1;
   pointer-events: none;
   background:
-    linear-gradient(to top, rgba(10, 10, 9, .92) 0%, rgba(10, 10, 9, .55) 26%, rgba(10, 10, 9, 0) 52%);
+    linear-gradient(to top, rgba(10, 10, 9, .88) 0%, rgba(10, 10, 9, .34) 20%, rgba(10, 10, 9, 0) 44%);
 }
 
 .feature-copy {
   position: absolute;
   left: 0;
   bottom: 0;
-  z-index: 2;
+  z-index: 3;
   text-align: left;
   pointer-events: none;
 }
@@ -855,6 +871,7 @@ body.ready #loader { opacity: 0; }
     aspect-ratio: 1600 / 920;
   }
   .feature::after { display: none; }
+  .feature-dots { display: none; }
   .feature-copy {
     position: relative;
     left: auto;
