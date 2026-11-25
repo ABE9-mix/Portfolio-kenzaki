@@ -380,6 +380,24 @@ vec3 dotCol = mix(uInk, uPaper, tone);
 > 理论上能真正做到「贴在模型表面」，但透视下格子大小不均、模型边缘的格子被拉伸，
 > 视觉上反而不如屏幕空间整齐。已回退，代码不再保留。记录在此避免重复走。
 
+## 仓库与镜像
+
+| 远端名 | 地址 | 用途 |
+|---|---|---|
+| `origin` | github.com/ABE9-mix/Portfolio-kenzaki | private，交作业 |
+| `gitea` | dev.u4008121.nyat.app:31654/kenzakiABE9/Portfolio-kenzaki | 自建，做备份 |
+
+**Gitea 已配置推送镜像 → GitHub**（仓库设置 → 镜像设置）：
+
+- 方向：推送，`sync_on_commit`（每次推送立刻同步）+ `8h` 定期兜底
+- 所以日常 `git push`（`pushDefault=gitea`）**先落 Gitea，再由 Gitea 推到 GitHub** —— GitHub 挂掉也不丢代码
+- 已验证：只推 Gitea 的 `mirror-test` 分支，10 秒内出现在 GitHub，SHA 一致
+
+需要只推 GitHub 时显式 `git push origin main`。
+
+> 镜像用的是 GitHub 的 OAuth 令牌（从 Windows 凭据管理器读取）。若令牌轮换导致镜像报错，
+> 去 Gitea 的镜像设置里把密码换成新的 fine-grained PAT（需 contents:write）。
+
 ## 目录
 
 ```
