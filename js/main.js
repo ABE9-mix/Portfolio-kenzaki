@@ -35,15 +35,21 @@ const pivot = new THREE.Vector3();   // 视差旋转的原点（模型中心）
 
 /* ── 鼠标视差 ──
    相机被 glTF 动画每帧重置，所以偏移必须叠加在动画之后，不能直接改初始值。 */
+const REDUCE_MOTION = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FINE_POINTER = matchMedia('(hover: hover) and (pointer: fine)').matches;
+const COARSE = matchMedia('(hover: none) and (pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+
 const parallax = {
-  enabled:
-    matchMedia('(hover: hover) and (pointer: fine)').matches &&
-    !matchMedia('(prefers-reduced-motion: reduce)').matches,
-  tgt: new THREE.Vector2(0, 0),   // 目标：鼠标归一化 -1..1
+  // 桌面：鼠标；触屏：重力感应
+  mode: FINE_POINTER ? 'pointer' : (COARSE && !REDUCE_MOTION ? 'tilt' : 'off'),
+  enabled: FINE_POINTER && !REDUCE_MOTION,
+  tgt: new THREE.Vector2(0, 0),   // 目标：归一化 -1..1
   cur: new THREE.Vector2(0, 0),   // 当前：阻尼后的值
   // 旋转幅度（弧度）。绕模型中心转，不会出画。
-  ampRot: 0.131,   // 约 7.5°
-  yawBias: -0.10,  // 整体偏置（弧度 ≈ -5.7°）：负值让模型往左，抵消「最左侧时太靠右」
+  ampRot: 0.131,        // 约 7.5°
+  yawBias: -0.10,       // 整体偏置（弧度 ≈ -5.7°）
+  biasScale: 1,         // 倾斜模式下半量偏置，避免模型整体跑偏
+  tilt: { base: null, samples: [], ready: false, range: 22 },
 };
 const _pq = new THREE.Quaternion();
 const _pe = new THREE.Euler();
@@ -394,7 +400,8 @@ function readScroll() {
 addEventListener('scroll', readScroll, { passive: true });
 readScroll();
 
-if (parallax.enabled) {
+/* ── 桌面：鼠标位置 ── */
+if (parallax.mode === 'pointer') {
   addEventListener('pointermove', (e) => {
     parallax.tgt.set(
       (e.clientX / innerWidth) * 2 - 1,
@@ -402,9 +409,90 @@ if (parallax.enabled) {
     );
   }, { passive: true });
 
-  // 指针离开窗口时缓缓回中
   addEventListener('pointerleave', () => parallax.tgt.set(0, 0));
   addEventListener('blur', () => parallax.tgt.set(0, 0));
+}
+
+/* ── 触屏：重力感应 ──
+   手机横竖屏会互换轴；并且要以"手持时的初始姿态"为基准，
+   否则每个人拿手机的姿势不同，开机就偏到一边。 */
+const clamp1 = (v) => (v < -1 ? -1 : v > 1 ? 1 : v);
+
+function screenAngle() {
+  if (screen.orientation && typeof screen.orientation.angle === 'number') return screen.orientation.angle;
+  return window.orientation || 0;
+}
+
+function onOrientation(e) {
+  if (e.beta == null && e.gamma == null) return;
+  const beta = e.beta || 0;
+  const gamma = e.gamma || 0;
+
+  // 前 6 帧取均值当基准
+  if (!parallax.tilt.ready) {
+    parallax.tilt.samples.push([beta, gamma]);
+    if (parallax.tilt.samples.length >= 6) {
+      const n = parallax.tilt.samples.length;
+      parallax.tilt.base = [
+        parallax.tilt.samples.reduce((s2, x) => s2 + x[0], 0) / n,
+        parallax.tilt.samples.reduce((s2, x) => s2 + x[1], 0) / n,
+      ];
+      parallax.tilt.ready = true;
+      parallax.tilt.samples.length = 0;
+    }
+    return;
+  }
+
+  let dB = beta - parallax.tilt.base[0];
+  let dG = gamma - parallax.tilt.base[1];
+
+  const a = screenAngle();
+  if (a === 90) { const t = dB; dB = -dG; dG = t; }
+  else if (a === -90 || a === 270) { const t = dB; dB = dG; dG = -t; }
+
+  const R = parallax.tilt.range;
+  parallax.tgt.set(clamp1(dG / R), clamp1(-dB / R));
+}
+
+/* 只有 iOS/iPadOS 需要 requestPermission；部分 Chromium 也暴露了这个函数名，
+   按 UA 判断，否则安卓会被误判成"需要授权"而永远不启用 */
+function isIOS() {
+  const ua = navigator.userAgent || '';
+  if (/iPad|iPhone|iPod/.test(ua)) return true;
+  return /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;   // iPadOS 13+
+}
+
+async function startTilt() {
+  try {
+    const DOE = window.DeviceOrientationEvent;
+    if (!DOE) return false;
+    if (isIOS() && typeof DOE.requestPermission === 'function') {
+      const res = await DOE.requestPermission();
+      if (res !== 'granted') return false;
+    }
+  } catch (_) {
+    return false;
+  }
+  addEventListener('deviceorientation', onOrientation, { passive: true });
+  parallax.mode = 'tilt';
+  parallax.enabled = true;
+  parallax.biasScale = 0.42;      // 倾斜模式偏置减半
+  parallax.tilt.ready = false;    // 重新采基准
+  parallax.tilt.samples.length = 0;
+  const btn = document.querySelector('#tiltBtn');
+  if (btn) btn.hidden = true;
+  return true;
+}
+
+if (parallax.mode === 'tilt') {
+  if (typeof window.DeviceOrientationEvent !== 'undefined' && !isIOS()) {
+    // 安卓等免授权设备：直接启用
+    startTilt();
+  } else {
+    // iOS：必须由用户手势触发授权
+    const btn = document.querySelector('#tiltBtn');
+    if (btn) btn.hidden = false;
+  }
 }
 
 /* ---------------- 主循环 ---------------- */
@@ -458,7 +546,7 @@ function tick(now) {
       // 这样转动的是观察角度，模型始终留在画面里（原地转头会把模型甩出去）
       // 偏置只作用于第一屏（远景），滚到 STRUCTURE 后归零，避免影响面部特写的构图
       const biasFade = Math.max(0, 1 - current / 0.5);
-      const yaw = -parallax.cur.x * parallax.ampRot + parallax.yawBias * biasFade;
+      const yaw = -parallax.cur.x * parallax.ampRot + parallax.yawBias * parallax.biasScale * biasFade;
       const pitch = -parallax.cur.y * parallax.ampRot * 0.62;
 
       _pq.setFromEuler(_pe.set(pitch, yaw, 0, 'YXZ'));

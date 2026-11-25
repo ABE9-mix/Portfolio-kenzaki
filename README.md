@@ -145,6 +145,36 @@ action.time = at * clip.duration;
 
 改 `ANIM_END` 就能把「动画结束点」挪到其他屏：0.33 = 第一屏结束，0.66 = 第三屏。
 
+## 视差输入：桌面鼠标 / 移动端重力感应
+
+| 设备 | 输入 | 判定 |
+|---|---|---|
+| 桌面 | `pointermove` 位置归一化 | `(hover:hover) and (pointer:fine)` |
+| 手机 / 平板 | `deviceorientation` 倾角 | `(hover:none) and (pointer:coarse)` 或 `maxTouchPoints>0` |
+
+两者输出同一个 `parallax.tgt`（-1..1），后面的阻尼与绕模型中心旋转完全共用。
+
+### 倾斜实现要点
+
+```js
+let dB = beta - base[0], dG = gamma - base[1];   // 相对「手持基准」
+if (angle === 90) { [dB, dG] = [-dG, dB]; }       // 横屏轴互换
+parallax.tgt.set(clamp1(dG / 22), clamp1(-dB / 22));   // ±22° 到满偏
+```
+
+- **必须做基准校准**：取前 6 帧 beta/gamma 均值作为「手持姿态」，否则每个人拿手机的角度不同，一进页面模型就偏到一边。
+- **横竖屏轴互换**：按 `screen.orientation.angle` 交换 beta/gamma，否则横屏时左右倾变成上下摆。
+- **倾斜模式偏置减半**：`biasScale = 0.42`，否则 `yawBias` 会和倾斜叠加把模型顶出画面。
+
+### iOS 授权
+
+iOS 13+ 必须由用户手势触发 `DeviceOrientationEvent.requestPermission()`，所以手机端会出现一个
+「启用重力感应」按钮（`.tilt-btn`，底部居中）。安卓不需要授权，直接生效、按钮不出现。
+
+> 坑：部分 Chromium 也暴露了 `requestPermission` 这个名字，**不能只靠特性检测**判断是否 iOS，
+> 否则安卓会被误判成"待授权"而永远不启用。改成 `/iPad|iPhone|iPod/.test(UA)` 判断（iPadOS 13+
+> 伪装成 Macintosh，用 `maxTouchPoints > 1` 兜底）。
+
 ## 鼠标视差（绕模型中心轨道旋转）
 
 鼠标移动时，相机**沿弧线绕模型中心走约 7.5°**，同时朝向跟着转——转的是观察角度，模型始终留在画面里。

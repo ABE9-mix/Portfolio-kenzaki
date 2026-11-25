@@ -784,6 +784,29 @@ main {
 
 .dim { color: rgba(255, 243, 238, .3); }
 
+/* ── 重力感应授权按钮（仅 iOS 需要） ─────────────── */
+.tilt-btn {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 10px 18px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--ink, #7d110b);
+  background: var(--paper, #fff3ee);
+  border: 1px solid rgba(125, 17, 11, .18);
+  cursor: pointer;
+}
+
+.tilt-btn:active { background: #fff; }
+
+.tilt-btn[hidden] { display: none; }
+
 /* ── loader ───────────────────────────────────────── */
 #loader {
   position: fixed;
