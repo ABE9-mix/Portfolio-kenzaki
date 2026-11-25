@@ -1,33 +1,43 @@
 /* ============================================================
-   滚动吸附（自由滚动 + 松手后柔和归位）
+   分屏滚动吸附（自实现）
    ------------------------------------------------------------
-   之前是"一次手势 = 一屏"的强制动画，手感偏慢、不跟手。
-   现在改成：
-     · 不拦截 wheel —— 滚多少是多少，1:1 跟手
-     · 停止滚动 ~140ms 后，若没停在分屏位置上，短距离归位
-     · 归位动画只有 180–520ms，且随时可被新的滚动打断
-   这样既有原生滚动的响应，又有分屏的对齐。
+   参考 fullPage.js / Locomotive Scroll 的通行做法：
+     · 一次手势 = 一屏
+     · 用 requestAnimationFrame 跑缓动，而不是原生 snap
+       （原生 snap 的曲线由浏览器决定，改不了，所以"生硬"）
+     · 动画期间上锁，忽略后续手势，避免连跳
+     · 触屏不劫持手势，只在 touchend 后吸附到最近一屏
+
+   缓动：smoothstep 3t²-2t³
+   ------------------------------------------------------------
+   为什么不用 easeInOutCubic：它的峰值速度是平均速度的 3.0 倍，
+   中点会"窜"一下。各曲线的 峰值/平均 比：
+     easeInOutCubic  3.00   ← 原来用的
+     easeInOutQuad   2.00
+     easeInOutSine   1.57
+     smoothstep      1.50   ← 现在用的，两端零速下最平缓
+   同样的距离和时长，峰值越低，"中间加速"越不明显。
    ============================================================ */
 
 const EASE = (t) => t * t * (3 - 2 * t);   // smoothstep
-const SETTLE_DELAY = 120;                  // 停手多久后归位
-const MIN_MOVE = 4;                        // 小于这个距离不用管
-const SNAP_ZONE = 64;                      // 落点距分屏线这么近 → 直接吸上去
-const COMMIT = 150;                        // 偏离锚点超过这个距离 → 干脆翻到下一屏
+const DURATION = 860;
+const WHEEL_THRESHOLD = 24;
 
+// 只用 .panel 作为吸附点；.gap 只贡献滚动距离，不单独停留
 const sections = () => [...document.querySelectorAll('.panel')];
 
-let settleAnim = 0;
-let settleTimer = 0;
-let animating = false;
-let prevY = 0;
-let dir = 1;               // 1 = 向下，-1 = 向上
+let locked = false;
+let lastEnd = 0;      // 上次动画结束时间，用于触控板惯性冷却
+let animId = 0;
+let acc = 0;
+let accTimer = 0;
 
 function offsets() {
   return sections().map((el) => Math.round(el.offsetTop));
 }
 
-function nearestIndex(list = offsets()) {
+/** 当前所在屏的下标（按滚动位置最近的） */
+function currentIndex(list = offsets()) {
   const y = window.scrollY;
   let best = 0;
   let bestDist = Infinity;
@@ -38,112 +48,99 @@ function nearestIndex(list = offsets()) {
   return best;
 }
 
-/** 归位：短距离缓动，可被新的滚动打断 */
-function settleTo(top) {
+function animateTo(top) {
+  if (locked) return;
+  locked = true;
+  animId++;
+  const myId = animId;
   const from = window.scrollY;
   const delta = top - from;
-  if (Math.abs(delta) < MIN_MOVE) return;
+  if (Math.abs(delta) < 1) { locked = false; return; }
 
-  settleAnim++;
-  const myId = settleAnim;
-  animating = true;
-
-  // 距离越远给的时间略长，但上限 520ms，保证"跟手"
-  const dur = Math.min(520, Math.max(180, 180 + Math.abs(delta) * 0.34));
   const t0 = performance.now();
 
   function step(now) {
-    if (myId !== settleAnim) return;              // 被打断
-    const t = Math.min(1, (now - t0) / dur);
+    if (myId !== animId) return;
+    const t = Math.min(1, (now - t0) / DURATION);
     window.scrollTo(0, from + delta * EASE(t));
-    if (t < 1) requestAnimationFrame(step);
-    else { window.scrollTo(0, top); animating = false; }
+    if (t < 1) {
+      requestAnimationFrame(step);
+    } else {
+      window.scrollTo(0, top);
+      // 动画结束再解锁；记录时间用于冷却，抑制触控板惯性造成的连跳
+      setTimeout(() => { if (myId === animId) { locked = false; lastEnd = performance.now(); } }, 90);
+    }
   }
   requestAnimationFrame(step);
 }
 
-function cancelSettle() {
-  if (animating) { settleAnim++; animating = false; }
+function go(dir) {
+  const list = offsets();
+  const i = currentIndex(list);
+  const next = Math.min(list.length - 1, Math.max(0, i + dir));
+  if (next === i) return;
+  animateTo(list[next]);
 }
 
-/* ── 自由滚动；停手后归位 ── */
-function scheduleSettle() {
-  clearTimeout(settleTimer);
-  settleTimer = setTimeout(() => {
-    if (animating) return;
-    const list = offsets();
-    const y = window.scrollY;
+/* ── 滚轮：累计增量，越过阈值走一屏 ── */
+addEventListener('wheel', (e) => {
+  // 只接管纵向主滚动
+  if (Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+  e.preventDefault();
 
-    // ① 已经贴着某条分屏线 → 吸过去
-    const hit = list.find((t) => Math.abs(t - y) <= SNAP_ZONE);
-    if (hit !== undefined) { settleTo(hit); return; }
+  if (locked) return;
+  if (performance.now() - lastEnd < 240) return;   // 惯性冷却
 
-    // ② 在两条线之间：按"滚动方向"决定退回还是补完这一页
-    //    注意不能看"离最近页的偏移正负"——那会在 1000px 处误判成往回跳
-    const anchor = list[nearestIndex(list)];
-    if (Math.abs(y - anchor) < COMMIT) {
-      settleTo(anchor);                                   // 只滚了一点点 → 退回
-      return;
-    }
-    let target;
-    if (dir > 0) {
-      const below = list.filter((t) => t > y + 1);
-      target = below.length ? below[0] : list[list.length - 1];
-    } else {
-      const above = list.filter((t) => t < y - 1);
-      target = above.length ? above[above.length - 1] : 0;
-    }
-    settleTo(target);
-  }, SETTLE_DELAY);
-}
+  acc += e.deltaY;
+  clearTimeout(accTimer);
+  accTimer = setTimeout(() => { acc = 0; }, 180);
 
-addEventListener('scroll', () => {
-  // 归位动画自己也会触发 scroll；此时不能取消自己，否则永远走不完
-  if (animating) return;
-  const y = window.scrollY;
-  if (y !== prevY) dir = y > prevY ? 1 : -1;
-  prevY = y;
-  scheduleSettle();
-}, { passive: true });
+  if (Math.abs(acc) >= WHEEL_THRESHOLD) {
+    const dir = acc > 0 ? 1 : -1;
+    acc = 0;
+    go(dir);
+  }
+}, { passive: false });
 
-// wheel 不拦截，只用来打断归位（scroll 事件已处理，这里补一个更快的响应）
-addEventListener('wheel', cancelSettle, { passive: true });
-addEventListener('touchstart', cancelSettle, { passive: true });
-
-/* ── 键盘：上下翻一屏（仍走同一个短缓动） ── */
+/* ── 键盘 ── */
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const tag = e.target?.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
-  const list = offsets();
-  let i = nearestIndex(list);
-
-  if (['ArrowDown', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); i = Math.min(list.length - 1, i + 1); }
-  else if (['ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); i = Math.max(0, i - 1); }
-  else if (e.key === 'Home') { e.preventDefault(); i = 0; }
-  else if (e.key === 'End') { e.preventDefault(); i = list.length - 1; }
-  else return;
-
-  cancelSettle();
-  settleTo(list[i]);
+  if (['ArrowDown', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(1); }
+  else if (['ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); go(-1); }
+  else if (e.key === 'Home') { e.preventDefault(); animateTo(offsets()[0]); }
+  else if (e.key === 'End') { e.preventDefault(); animateTo(offsets().at(-1)); }
 });
 
-/* ── 锚点：滚动到对应屏 ── */
+/* ── 触屏：不劫持，松手后吸到最近一屏 ── */
+let touchY = 0;
+addEventListener('touchstart', (e) => { touchY = e.touches[0].clientY; }, { passive: true });
+addEventListener('touchend', (e) => {
+  const endY = e.changedTouches?.[0]?.clientY ?? touchY;
+  const dy = touchY - endY;
+  setTimeout(() => {
+    const list = offsets();
+    let i = currentIndex(list);
+    // 滑动距离足够时翻一屏，否则只吸回最近一屏
+    if (Math.abs(dy) > 60) {
+      i = Math.min(list.length - 1, Math.max(0, i + (dy > 0 ? 1 : -1)));
+    }
+    animateTo(list[i]);
+  }, 120);
+}, { passive: true });
+
+/* ── 锚点：走同一套缓动 ── */
 document.addEventListener('click', (e) => {
   const a = e.target.closest?.('a[href^="#"]');
   if (!a) return;
-  const el = document.getElementById(a.getAttribute('href').slice(1));
+  const id = a.getAttribute('href').slice(1);
+  const el = document.getElementById(id);
   if (!el) return;
   e.preventDefault();
-  cancelSettle();
-  settleTo(Math.round(el.offsetTop));
+  animateTo(Math.round(el.offsetTop));
 });
 
 /* ── 调试 ── */
-window.__snap = {
-  offsets,
-  nearestIndex,
-  settleTo: (y) => { cancelSettle(); settleTo(y); },
-  get animating() { return animating; },
-};
+window.__snap = { go, animateTo, offsets, currentIndex };
