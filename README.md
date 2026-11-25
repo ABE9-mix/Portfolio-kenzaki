@@ -40,6 +40,28 @@ node server.mjs 8801
 | 04 | `#p4` | **黑卡** | 产品图 hero + FORM STUDY 叠字 | ❌ |
 | 05 | `#pf` | **黑卡** | GET IN TOUCH + 微信小卡片（头像 / 二维码） | ❌ |
 
+### 01 / 02 版式：三维居中，文案分列两侧
+
+```css
+#stage {
+  left: 50%; transform: translateX(-50%);
+  width: var(--stage-w-c, min(48vw, 76vh));
+  mask-image: linear-gradient(to right, transparent 0%, #000 16%, #000 84%, transparent 100%);
+}
+
+.panel.flank {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--stage-w-c) minmax(0, 1fr);
+}
+```
+
+- 三列栅格：左文案 / 舞台 / 右文案，中列宽度与 `#stage` 用**同一个变量** `--stage-w-c`，
+  改宽度只改一处，栅格与画布永远对齐。
+- 舞台左右两缘都做 `mask` 淡出（0→16% / 84%→100%），否则画布边界会在红底上留一条硬边。
+- 两侧文字各限宽 400 / 430px，`t1` 收到 `clamp(34px, 4.4vw, 70px)`——不然 `SOURCE` 会顶进舞台。
+- 01 的分栏：左＝标题/副标/正文，右＝三条索引 + Scroll；02：左＝OPEN SOURCE/设计理念，右＝正文 + 三条目。
+- 窄屏（<900px）退回单列：舞台占上方 58vh，两栏依次排在下面。
+
 ### 滚动吸附（一次手势 = 一屏）
 
 拦截 `wheel`，一次手势直接走一屏；用 `requestAnimationFrame` 跑 smoothstep，动画期间上锁（`locked`）避免连跳。

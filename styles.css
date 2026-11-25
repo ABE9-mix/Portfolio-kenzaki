@@ -60,16 +60,17 @@ body {
 /* ── 3D ───────────────────────────────────────────── */
 #stage {
   position: fixed;
-  left: 0;
+  left: 50%;
   top: 0;
-  width: var(--stage-w);
+  transform: translateX(-50%);
+  width: var(--stage-w-c, min(48vw, 76vh));
   height: 100vh;
   height: 100dvh;
   z-index: 3;
   pointer-events: none;
-  /* 网点铺满整块底，右缘淡出并入页面红，避免接缝 */
-  -webkit-mask-image: linear-gradient(to right, #000 62%, rgba(0,0,0,.55) 84%, transparent 100%);
-  mask-image: linear-gradient(to right, #000 62%, rgba(0,0,0,.55) 84%, transparent 100%);
+  /* 左右两缘都淡出，并入页面红，避免接缝 */
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 16%, #000 84%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 16%, #000 84%, transparent 100%);
 }
 
 /* ── 构成装饰：无信息，只做版面的呼吸 ───────────────── */
@@ -279,6 +280,48 @@ main {
   width: 100%;
   max-width: 640px;
 }
+
+/* ── 01 / 02：三维居中，文案分列两侧 ─────────────── */
+.panel.flank {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--stage-w-c, min(48vw, 76vh)) minmax(0, 1fr);
+  align-items: center;
+  padding: calc(52px + 8vh) 0 9vh;
+}
+
+.panel.flank .col-l {
+  grid-column: 1;
+  padding-left: var(--edge);
+  padding-right: clamp(14px, 1.8vw, 30px);
+  justify-self: end;
+  width: 100%;
+  max-width: 400px;
+}
+
+.panel.flank .col-r {
+  grid-column: 3;
+  padding-right: var(--edge);
+  padding-left: clamp(14px, 1.8vw, 30px);
+  justify-self: start;
+  width: 100%;
+  max-width: 430px;
+}
+
+/* 两侧文字按列宽收字号，别顶到舞台上 */
+.panel.flank .t1,
+.panel.flank .t1.fit {
+  font-size: clamp(34px, 4.4vw, 70px);
+  line-height: .92;
+}
+
+.panel.flank .t2 { font-size: clamp(13px, 1.1vw, 17px); letter-spacing: .2em; }
+.panel.flank .lede { max-width: 100%; }
+.panel.flank .idx { margin-top: 0; }
+.panel.flank .scroll { margin-top: 24px; }
+.panel.flank .rows { max-width: 100%; }
+.panel.flank .rows p { font-size: 12px; line-height: 1.65; }
+.panel.flank .rows h3 { font-size: 14px; }
+.panel.flank .note { font-size: 9px; letter-spacing: .04em; }
 
 .panel a { pointer-events: auto; }
 
@@ -866,6 +909,22 @@ body.ready #loader { opacity: 0; }
 }
 
 @media (max-width: 900px) {
+  /* 01/02 窄屏：取消三列栅格，两栏依次排在舞台下方 */
+  .panel.flank {
+    display: block;
+    padding: calc(58vh + 26px) var(--edge) 9vh;
+  }
+  .panel.flank .col-l,
+  .panel.flank .col-r {
+    max-width: 100%;
+    justify-self: auto;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .panel.flank .col-r { margin-top: 26px; }
+  .panel.flank .t1,
+  .panel.flank .t1.fit { font-size: clamp(38px, 11vw, 76px); }
+
   /* 窄屏顶栏：长标签会折成三行，直接去掉，只留进度数字 */
   .top > .t4:not(.num) { display: none; }
   .top { padding-right: calc(var(--edge) + 118px); }
