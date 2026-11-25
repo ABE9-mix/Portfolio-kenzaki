@@ -40,6 +40,33 @@ node server.mjs 8801
 | 04 | `#p4` | **黑卡** | 产品图 hero + FORM STUDY 叠字 | ❌ |
 | 05 | `#pf` | **黑卡** | GET IN TOUCH + 微信小卡片（头像 / 二维码） | ❌ |
 
+## 03 照片墙
+
+右侧无界瀑布流，4 条轨道，每条放全部 19 张（步长 7 轮转，顺序打散）再复制一份做无缝循环。
+
+```css
+.gal-wrap { position:absolute; top:-14%; bottom:-14%; right:0; left:43%;
+            grid-template-columns: repeat(4, minmax(0,1fr)); }
+```
+
+- **无缝条件**：单份内容高度必须 ≥ 容器可视高度，否则 `-50%` 循环会露黑。加图后单份 2577px > 容器 1152px。
+- **速度**：周期与轨道长度挂钩（`-50%` 按元素自身高度算），加图后必须同比放大周期，否则速度会翻倍。现 380/470/430/540s ≈ 5–7 px/s。
+- 四条轨道方向交替、速度不同；`.gallery:hover` 暂停。
+
+## 02 → 03 分层揭示
+
+仿 StaggeredMenu 的 prelayers：三层色板（红 → 深红 → 近黑）自下而上依次扫入覆盖，再依次向上退出，最后内容浮出。
+
+- 方向与滚动一致（`translate3d(0, ±100%, 0)`），不是横向。
+- **只在从 02 向下进入时播放**；从 04 向上滑回 03 只把内容直接显示。方向读 `window.__snapDir`（在 `scroll.js` 的 `go()` / `animateTo()` 里写入）。
+- 触发：IntersectionObserver 可见度 > 45% 播一次，< 2% 复位可重放。
+- CSS 用 `p3-anim`（JS 挂，防脚本失败内容不可见）+ `in`（已显示）+ `wipe`（播放动画）三个类，动画全部挂在 `.in.wipe` 上。
+- `.gallery { isolation: isolate }` 把色板 z-index 关在面板内，不盖顶栏。
+
+## 竖屏三维取景
+
+竖屏把虚拟舞台比例取接近视口（`w*0.92`）而不是 `0.53w`，再 `camera.setViewOffset(w, h, 0, h*0.14, w, h)` 把取景框下移 → 雕像在画面里上抬。fov 从 45° 降到 28.5°，主体完整可见。桌面走原分支并 `clearViewOffset()`。
+
 ### 01 / 02 版式：三维居中，文案分列两侧
 
 ```css

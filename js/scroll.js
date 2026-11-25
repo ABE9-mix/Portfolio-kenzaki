@@ -49,6 +49,7 @@ function currentIndex(list = offsets()) {
 }
 
 function animateTo(top) {
+  window.__snapDir = top >= window.scrollY ? 1 : -1;
   if (locked) return;
   locked = true;
   animId++;
@@ -75,6 +76,7 @@ function animateTo(top) {
 }
 
 function go(dir) {
+  window.__snapDir = dir;          // 记录本屏方向：1 = 向下，-1 = 向上
   const list = offsets();
   const i = currentIndex(list);
   const next = Math.min(list.length - 1, Math.max(0, i + dir));

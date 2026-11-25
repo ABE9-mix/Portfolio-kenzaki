@@ -6,7 +6,7 @@
 
 :root {
   /* 大面积铺满的红：印刷朱红，白字对比度 4.7:1 */
-  --red: #d9241a;
+  --red: #e5352b;
   --red-deep: #c01f16;
   --red-ink: #7d110b;
   --white: #ffffff;
@@ -60,17 +60,12 @@ body {
 /* ── 3D ───────────────────────────────────────────── */
 #stage {
   position: fixed;
-  left: 50%;
-  top: 0;
-  transform: translateX(-50%);
-  width: var(--stage-w-c, min(48vw, 76vh));
+  inset: 0;
+  width: 100vw;
   height: 100vh;
   height: 100dvh;
-  z-index: 3;
+  z-index: 0;          /* 最底层：网点铺满整个底，装饰与文案都在它上面 */
   pointer-events: none;
-  /* 左右两缘都淡出，并入页面红，避免接缝 */
-  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 16%, #000 84%, transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0%, #000 16%, #000 84%, transparent 100%);
 }
 
 /* ── 构成装饰：无信息，只做版面的呼吸 ───────────────── */
@@ -106,6 +101,7 @@ body {
 
 /* 版心中线 */
 #deco .d-vline {
+  display: none;   /* 版心中线是为旧的左图右文布局画的，居中舞台后正好压在模型上 */
   left: 52.4%;
   top: 0;
   bottom: 0;
@@ -284,7 +280,7 @@ main {
 /* ── 01 / 02：三维居中，文案分列两侧 ─────────────── */
 .panel.flank {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--stage-w-c, min(48vw, 76vh)) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) var(--stage-w-c, min(53vw, 80vh)) minmax(0, 1fr);
   align-items: center;
   padding: calc(52px + 8vh) 0 9vh;
 }
@@ -446,6 +442,139 @@ main {
 .note { margin: 24px 0 0; }
 
 /* ── 03/04：黑卡覆盖画面 ─────────────────────────── */
+
+/* ── 02→03 分层揭示（仿 StaggeredMenu 的 prelayers） ── */
+.gallery { isolation: isolate; }
+
+.p3-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.p3-veil i {
+  position: absolute;
+  inset: 0;
+  transform: translate3d(0, 100%, 0);
+}
+
+.p3-veil i:nth-child(1) { background: var(--red); }
+.p3-veil i:nth-child(2) { background: #8f120c; }
+.p3-veil i:nth-child(3) { background: #0d0d0c; }
+
+/* 方向与滚动一致：自下而上 */
+@keyframes veilSweep {
+  0%   { transform: translate3d(0, 100%, 0); }
+  44%  { transform: translate3d(0, 0, 0); }
+  56%  { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(0, -100%, 0); }
+}
+
+/* 只有 JS 挂上 .p3-anim 才启用，避免脚本失败时内容永久隐藏 */
+.p3-anim.in.wipe .p3-veil i {
+  animation: veilSweep 780ms cubic-bezier(.76, 0, .24, 1) both;
+}
+.p3-anim.in.wipe .p3-veil i:nth-child(1) { animation-delay: 0ms; }
+.p3-anim.in.wipe .p3-veil i:nth-child(2) { animation-delay: 90ms; }
+.p3-anim.in.wipe .p3-veil i:nth-child(3) { animation-delay: 180ms; }
+
+.p3-anim .gal-wrap { opacity: 0; }
+.p3-anim.in .gal-wrap { opacity: 1; }
+
+@keyframes p3Fade { from { opacity: 0; } to { opacity: 1; } }
+.p3-anim.in.wipe .gal-wrap { animation: p3Fade 620ms ease 520ms both; }
+
+@keyframes headUp {
+  from { opacity: 0; transform: translate3d(0, 22px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.p3-anim .gal-head > * { opacity: 0; }
+.p3-anim.in .gal-head > * { opacity: 1; }
+.p3-anim.in.wipe .gal-head > * {
+  animation: headUp 620ms cubic-bezier(.2, .7, .2, 1) both;
+}
+.p3-anim.in.wipe .gal-head > *:nth-child(1) { animation-delay: 420ms; }
+.p3-anim.in.wipe .gal-head > *:nth-child(2) { animation-delay: 480ms; }
+.p3-anim.in.wipe .gal-head > *:nth-child(3) { animation-delay: 540ms; }
+.p3-anim.in.wipe .gal-head > *:nth-child(4) { animation-delay: 600ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .p3-veil { display: none; }
+  .p3-anim .gal-wrap, .p3-anim .gal-head > * { opacity: 1; animation: none; }
+}
+
+/* ── 03：右侧无界瀑布流照片墙（4 列，缓慢滚动） ───── */
+.gallery {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  align-items: stretch;
+}
+
+.gal-head {
+  position: relative;
+  z-index: 2;
+  align-self: center;
+  flex: 0 0 auto;
+  width: min(38%, 560px);
+  padding: 0 clamp(20px, 3vw, 48px) 0 var(--edge);
+}
+
+.gal-head .eyebrow { margin-bottom: 10px; }
+.gal-head .t1 { font-size: clamp(38px, 4.8vw, 86px); }
+.gal-head .rule { margin: 14px 0 0; }
+
+/* 出血：上、下、右都越出画布，只看得到图片，看不到框 */
+.gal-wrap {
+  position: absolute;
+  top: -14%;
+  bottom: -14%;
+  right: 0;
+  left: 43%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(6px, .7vw, 12px);
+  overflow: hidden;
+  z-index: 1;
+  /* 左缘极窄淡出，黑底到照片的过渡不生硬（不是那种把画面压暗的遮罩） */
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 6%);
+  mask-image: linear-gradient(to right, transparent 0, #000 6%);
+}
+
+.gal-track {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, .7vw, 12px);
+  will-change: transform;
+}
+
+.gal-track img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* 内容复制一份，-50% 无缝衔接；四条轨道速度/方向都不同 */
+@keyframes galUp   { from { transform: translate3d(0,0,0); }    to { transform: translate3d(0,-50%,0); } }
+@keyframes galDown { from { transform: translate3d(0,-50%,0); } to { transform: translate3d(0,0,0); } }
+
+.gal-track--1 { animation: galUp   380s linear infinite; }
+.gal-track--2 { animation: galDown 470s linear infinite; }
+.gal-track--3 { animation: galUp   430s linear infinite; }
+.gal-track--4 { animation: galDown 540s linear infinite; }
+
+/* 悬停暂停，方便细看 */
+.gallery:hover .gal-track { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gal-track { animation: none; }
+}
+
+/* ── 03/04：黑卡覆盖画面 ─────────────────────────── */
+
 .panel.dark {
   position: relative;
   z-index: 5;
@@ -500,29 +629,33 @@ main {
 .feature {
   position: relative;
   width: 100%;
-  height: min(78vh, 800px);
+  height: min(88vh, 900px);
   display: grid;
   place-items: center;
 }
 
+/* 04：图片铺满底部——从左到右、从 16% 高度一直到版面底边，cover 裁切 */
+#p4 { padding-bottom: 0; }
+
 /* 真实产品图：contain 不裁切，居中铺在版心里 */
 .feature-media {
   position: absolute;
-  inset: 0;
+  left: 0;
+  right: 0;
+  top: 16%;
+  bottom: 0;
   z-index: 0;
   margin: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
+  overflow: hidden;
 }
 
 .feature-media img {
   display: block;
-  max-width: 100%;
-  max-height: 100%;
-  width: auto;
-  height: auto;
-  object-fit: contain;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 62%;
 }
 
 /* 04 网点层：原来占位图的点阵，用渐变遮罩只留右半边 */
@@ -531,11 +664,12 @@ main {
   inset: 0;
   z-index: 2;
   pointer-events: none;
+  /* 灰度网点：中性灰双频，正常叠色（overlay 在暗照片上几乎看不见） */
   background-image:
-    radial-gradient(circle at 50% 50%, rgba(255, 243, 238, .55) 1.5px, transparent 1.6px),
-    radial-gradient(circle at 50% 50%, rgba(217, 36, 26, .55) 2.6px, transparent 2.7px);
-  background-size: 13px 13px, 26px 26px;
-  background-position: 0 0, 6.5px 6.5px;
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .22) 1.3px, transparent 1.5px),
+    radial-gradient(circle at 50% 50%, rgba(205, 205, 205, .42) 2.4px, transparent 2.6px);
+  background-size: 12px 12px, 24px 24px;
+  background-position: 0 0, 6px 6px;
   /* 左边不盖图，向右逐渐显出来 */
   -webkit-mask-image: linear-gradient(to right, transparent 0%, transparent 74%, rgba(0,0,0,.4) 88%, #000 100%);
   mask-image: linear-gradient(to right, transparent 0%, transparent 74%, rgba(0,0,0,.4) 88%, #000 100%);
@@ -576,7 +710,7 @@ main {
 .feature > .deco-guide i:first-child { left: 0; }
 .feature > .deco-guide i:last-child { right: 0; }
 
-.feature-media { border: 1px solid rgba(255, 243, 238, .07); }
+
 
 /* 底部向右的暗幕，保证叠字可读 */
 .feature::after {
@@ -592,7 +726,7 @@ main {
 .feature-copy {
   position: absolute;
   left: 0;
-  bottom: 0;
+  bottom: 22px;
   z-index: 3;
   text-align: left;
   pointer-events: none;
@@ -626,7 +760,7 @@ main {
   margin: 0;
   background-color: #141412;
   background-image:
-    radial-gradient(circle at 50% 50%, rgba(217, 36, 26, .34) 1.6px, transparent 1.7px),
+    radial-gradient(circle at 50% 50%, rgba(229, 53, 43, .34) 1.6px, transparent 1.7px),
     radial-gradient(circle at 50% 50%, rgba(255, 243, 238, .07) 1.1px, transparent 1.2px);
   background-size: 20px 20px, 40px 40px;
   background-position: 0 0, 10px 10px;
@@ -909,10 +1043,27 @@ body.ready #loader { opacity: 0; }
 }
 
 @media (max-width: 900px) {
-  /* 01/02 窄屏：取消三列栅格，两栏依次排在舞台下方 */
+  /* 03 窄屏：标题在上，双列铺满整宽 */
+  .gallery { flex-direction: column; align-items: stretch; padding-top: calc(46px + 4vh); }
+  .gal-head { flex: 0 0 auto; align-self: stretch; width: auto; padding: 0 var(--edge) 14px; }
+  .gal-head .t1 { font-size: clamp(30px, 9.4vw, 56px); }
+  .gal-wrap {
+    position: relative;
+    inset: auto;
+    height: 56vh;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 0 var(--edge);
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .gal-track { gap: 8px; }
+
+  /* 01/02 窄屏：取消三列栅格；文字压在网点上，用自下而上的同色veil保证可读 */
   .panel.flank {
     display: block;
-    padding: calc(58vh + 26px) var(--edge) 9vh;
+    padding: calc(56vh + 22px) var(--edge) 9vh;
+    background: linear-gradient(to top, var(--red) 0%, var(--red) 42%, rgba(229, 53, 43, 0) 74%);
   }
   .panel.flank .col-l,
   .panel.flank .col-r {
@@ -973,7 +1124,8 @@ body.ready #loader { opacity: 0; }
 
   :root { --stage-w: 100vw; }
 
-  #stage { height: 58vh; }
+  /* 窄屏也让画布铺满整屏，否则网点会在 58vh 处截断成一条硬边 */
+  #stage { height: 100vh; height: 100dvh; }
 
   .panel {
     align-items: flex-end;
@@ -995,3 +1147,5 @@ body.ready #loader { opacity: 0; }
   html { scroll-behavior: auto; }
   #stage canvas { transition: none; }
 }
+
+

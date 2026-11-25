@@ -191,8 +191,8 @@ const hMat = new THREE.ShaderMaterial({
     uAngle: { value: 0.30 },
     uMaskA: { value: 0.12 },
     uMaskB: { value: 0.88 },
-    uStrength: { value: 0.62 },
-    uRed: { value: new THREE.Color('#d9241a') },
+    uStrength: { value: 0.70 },
+    uRed: { value: new THREE.Color('#e5352b') },
     uDeep: { value: new THREE.Color('#7d110b') },
   },
   vertexShader: /* glsl */ `
@@ -230,8 +230,12 @@ const hMat = new THREE.ShaderMaterial({
       float aa = 0.7;
       float dotA = 1.0 - smoothstep(r - aa, r + aa, dist);   // 1 = 点在墨里
 
-      // 从下到上渐隐：底部最强，顶部淡出
-      float g = 1.0 - smoothstep(uMaskA, uMaskB, vUv.y);
+      // 从下到上渐隐：底部最强，顶部淡出；底部 48% 再额外加权，
+      // 让 VENUS 大标题那一带网感明显更重
+      float gy = 1.0 - vUv.y;                                  // 0 = 顶部，1 = 底部
+      float gBase = 1.0 - smoothstep(uMaskA, uMaskB, vUv.y);
+      float gBottom = smoothstep(0.52, 1.0, gy);
+      float g = clamp(gBase * (1.0 + 1.5 * gBottom), 0.0, 1.0);
 
       // 同色红：暗部用深红，亮部用主红；alpha 由网点 × 渐变决定
       // 背景（透明像素）当成页面红一起铺网点，不再扣模型轮廓
@@ -243,7 +247,7 @@ const hMat = new THREE.ShaderMaterial({
       vec3 ink = mix(uDeep, uRed, smoothstep(0.15, 0.75, lumB));
       float a = dotB * g * uStrength;
 
-      gl_FragColor = vec4(mix(base, ink, a), 1.0);
+      gl_FragColor = vec4(mix(base, ink, a), 1.0);   // 不透明：网点铺满整个画布
     }
   `,
   depthTest: false,
@@ -277,9 +281,20 @@ function resize() {
 
   const cam = renderCam || camera;
   if (cam) {
+    // 画布满屏后，若继续锁"水平 fov"，宽高比一变模型就会被推近得很大。
+    // 改为按"虚拟舞台框"算一次垂直 fov 并固定下来：画布变宽只多露出两侧背景，
+    // 模型在画面里的高度始终保持一致。
+    const portrait = h > w && w < 760;
+    // 竖屏用接近视口的比例算 fov（原来的 0.53w 会让 fov 到 45°，模型又小又低）
+    const stW = portrait ? w * 0.92 : Math.min(w * 0.53, h * 0.80);
+    const stH = h;
+    const stAspect = stW / stH;
+    const ZOOM = stAspect < 1.1 ? 0.62 : 0.52;
     cam.aspect = w / h;
-    const ZOOM = w / h < 1.1 ? 0.62 : 0.52;
-    cam.fov = 2 * Math.atan(Math.tan((HFOV * Math.PI / 180) / 2) / cam.aspect) * 180 / Math.PI * ZOOM;
+    cam.fov = 2 * Math.atan(Math.tan((HFOV * Math.PI / 180) / 2) / stAspect) * 180 / Math.PI * ZOOM;
+    // 竖屏把取景框整体下移 → 雕像在画面里往上抬，避开下方文案
+    if (portrait) cam.setViewOffset(w, h, 0, h * 0.14, w, h);
+    else cam.clearViewOffset();
     cam.updateProjectionMatrix();
   }
 }
@@ -297,7 +312,7 @@ function applyDuotone(mat) {
         float L = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
         float t = smoothstep(0.015, 0.54, L);
         vec3 cDark = vec3(0.235, 0.045, 0.033);
-        vec3 cMid  = vec3(0.930, 0.330, 0.250);
+        vec3 cMid  = vec3(0.945, 0.360, 0.290);
         vec3 cLite = vec3(0.975, 0.895, 0.865);
         vec3 duo = t < 0.5
           ? mix(cDark, cMid, t * 2.0)
@@ -599,3 +614,33 @@ addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown' || e.key === 'PageDown') scrollBy({ top: innerHeight * 0.9, behavior: 'smooth' });
   else if (e.key === 'ArrowUp' || e.key === 'PageUp') scrollBy({ top: -innerHeight * 0.9, behavior: 'smooth' });
 });
+
+/* ── 02 → 03 分层揭示：进入 03 时触发一次 wipe，离开后复位可重放 ── */
+(function () {
+  const p3 = document.querySelector('#p3');
+  if (!p3 || !('IntersectionObserver' in window)) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  p3.classList.add('p3-anim');
+
+  let armed = true;
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.isIntersecting && e.intersectionRatio > 0.45 && armed) {
+        armed = false;
+        // 只有「从 02 往下进入 03」才播分层揭示；
+        // 从 04 往上滑回 03 只把内容直接显出来
+        const downward = (window.__snapDir ?? 1) > 0;
+        p3.classList.remove('in', 'wipe');
+        void p3.offsetWidth;          // 强制重排，保证动画能重播
+        p3.classList.add('in');
+        if (downward) p3.classList.add('wipe');
+      } else if (e.intersectionRatio < 0.02) {
+        armed = true;
+        p3.classList.remove('in', 'wipe');
+      }
+    }
+  }, { threshold: [0, 0.02, 0.45, 0.6] });
+
+  io.observe(p3);
+})();
