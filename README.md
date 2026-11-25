@@ -29,58 +29,46 @@ node server.mjs 8801
 
 ## 页面结构（6 屏）
 
+署名统一为 **kenzakiABE9**（此前误记为 YG，已改）。
+
 | # | id | 类型 | 内容 | 3D |
 |---|---|---|---|---|
-| 01 | `#p1` | 红底 | VENUS 巨型标题 + 介绍 | ✅ |
+| 01 | `#p1` | 红底 | VENUS 巨型标题 + 个人介绍（kenzakiABE9） | ✅ |
 | — | `#gap1` | 红底·空白 | 只有角标「— 02」，给动画留缓冲 | ✅ |
-| 02 | `#p2` | 红底 | FORM FUNCTION + 三条目 | ✅ |
+| 02 | `#p2` | 红底 | OPEN SOURCE / 设计理念 + 开源·共享·改变生活 | ✅ |
 | 03 | `#p3` | **黑卡** | 左文右图（Archive） | ❌ |
 | 04 | `#p4` | **黑卡** | 满幅图 + 叠加大标题（Form Study） | ❌ |
 | 05 | `#pf` | **黑卡** | GET IN TOUCH | ❌ |
 
-### 滚动吸附（自实现，替代原生 snap）
+### 滚动吸附（自由滚动 + 松手归位）
 
-原生 `scroll-snap` 的曲线由浏览器决定、改不了，所以观感生硬。参考 fullPage.js / Locomotive Scroll 的通行做法，改成自己跑缓动：
+**不拦截 wheel**——滚多少是多少，1:1 跟手；停止滚动 140ms 后，若没停在分屏位置，再用 180–520ms 的短缓动归位。
 
-```js
-const EASE = t => t * t * (3 - 2 * t);   // smoothstep
-const DURATION = 860;
-```
-
-**为什么从 easeInOutCubic 换成 smoothstep**：同距离同时长下，曲线的峰值速度决定「中间窜不窜」。
-
-| 曲线 | 峰值 / 平均 速度 |
+| 阶段 | 行为 |
 |---|---|
-| easeInOutCubic | **3.00** ← 原来，中点猛窜 |
-| easeInOutQuad | 2.00 |
-| easeInOutSine | 1.57 |
-| **smoothstep 3t²−2t³** | **1.50** ← 现在，两端零速下最平缓 |
+| 滚动中 | 原生滚动，零延迟，`wheel` 一律 `preventDefault` 都不用 |
+| 停手 120ms | 判断落点，按下面两条规则决定去哪 |
+| 吸附带 | 距分屏线 ≤ **64px** → 直接吸上去 |
+| 翻页阈值 | 偏离锚点 ≥ **150px** → 按滚动方向补完这一页；不足则退回锚点 |
+| 归位 | `dur = clamp(180 + 距离×0.34, 180, 520)`ms，smoothstep |
+| 打断 | 新的 `wheel` / `touchstart` 立刻中止动画，交还控制权 |
 
-实测速度剖面（1800px / 860ms，每 100ms 采样，px/s）：
+实测落点（从 0 开始）：
 
-```
-cubic     83 → 1510 → 5440 → 2983 → 367     峰值/平均 2.47
-smoothstep 442 → 2096 → 3302 → 2476 → 1185  峰值/平均 1.50
-```
+| 滚动距离 | 落点 | 说明 |
+|---|---|---|
+| 60px | 0 | 吸附带内，退回 |
+| 200px | 1800 | 超过翻页阈值，补到下一屏 |
+| 400 / 700 / 1000px | 1800 | 同上 |
 
-cubic 的曲线在正中间有一个 5.4k 的尖峰，两侧骤降 —— 这就是「中间加速太猛」的来源。smoothstep 的剖面是一个平缓的钟形，峰值只有 cubic 的 61%。
+> 两个关键 bug：
+> ① 归位动画自己调 `window.scrollTo` 会触发 `scroll`，若 `scroll` 里无条件 `cancelSettle()`，动画会被自己打断（实测滚 420px 只到 371px 就停）。修法：`if (animating) return`。
+> ② 判断"往哪补"不能用"离最近页的偏移正负"——在 1000px 处最近页是 1800、偏移为负，会误判成往回跳到 0。必须用**滚动方向** `dir`：向下取 `t > y` 的第一条，向上取 `t < y` 的最后一条。
 
-| 机制 | 做法 |
-|---|---|
-| 一次手势一屏 | `wheel` 累计增量，过 24px 阈值触发 `go(±1)` |
-| 缓动曲线 | smoothstep，峰值/平均 1.50（cubic 是 3.00） |
-| 不连跳 | 动画期间 `locked`，结束后 90ms 才解锁 |
-| 触控板惯性 | 解锁后 240ms 冷却，忽略残余 wheel 事件 |
-| 触屏不劫持 | `touchend` 后按滑动距离决定翻一屏或吸回 |
-| 键盘 | ↑↓ / PgUp / PgDn / Space / Home / End |
-| 锚点 | 菜单链接走同一套缓动，不跳变 |
+为什么不再用「一次手势一屏」：长距离（p1→p2 是两屏）必须给 2 倍时长才不显得急，
+但那样单屏跳转也会变慢，整体手感发滞。自由滚动 + 短归位两边都占。
 
-**过渡屏 `#gap1` 不作为吸附点**：它只贡献 900px 滚动距离，一次手势从 p1 直接到 p2。
-这样动画有缓冲空间，又不会停在一张空屏上。
-
-CSS 里 `scroll-snap-type` 已置 `none`，避免和 JS 打架；`scroll-behavior: auto` 同理。
-
-调试：`window.__snap.offsets()` / `currentIndex()` / `animateTo(y)`。
+调试：`window.__snap.offsets()` / `nearestIndex()` / `settleTo(y)` / `animating`。
 
 ### 3D 只在前两页
 
@@ -293,6 +281,12 @@ gl_FragColor = vec4(mix(src.rgb, halftone, g), 1.0);
 - 要"网点感"（点径随明暗变化）→ 抄 `HalftoneShader` 的思路，`shape=4 + greyscale` 直接用
 - 要"像素画感"（保留明暗、带描边）→ `RenderPixelatedPass`，观感与现在的平马赛克完全不同
 - 现在的自定义实现本质是**色阶量化**，不是半调；想更进一步应让每格点径随亮度变化，而不是只换颜色
+
+### 按钮底与中文注释
+
+- `.sm-btn-bg` 是**独立一层**（`z-index:8`），面板是 `z-index:10`，所以展开时面板盖住按钮底，两种纸色不会打架。展开时还把这一层 `opacity:0` 彻底让位。
+- 菜单项改成两列栅格：左 `.sm-panel-item`（大英文），右 `.sm-panel-meta`（数字在上、中文注释在下，右对齐）。
+- 之前用 `::after` + `position:absolute` 把数字贴在 `<a>` 上，标题一长（STRUCTURE）`<a>` 就溢出 `.sm-panel-itemWrap{overflow:hidden}`，数字和中文被裁掉——这是改成栅格的原因。
 
 ## 导航菜单（StaggeredMenu）
 

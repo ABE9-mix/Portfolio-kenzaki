@@ -28,7 +28,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px var(--edge, 54px) 0 0;
+  height: var(--topbar-h, 46px);
+  padding: 0;
+  align-items: stretch;
   justify-content: flex-end;
   background: transparent;
   pointer-events: none;
@@ -44,11 +46,15 @@
   position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: .38rem;
+  height: 100%;
+  padding: 0 20px;
   background: transparent;
+  color: var(--sm-ink, #7d110b);
   border: 0;
   cursor: pointer;
-  color: #fff;
+  width: var(--sm-btn-w, 116px);
   font-family: 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
   font-size: 11px;
   font-weight: 600;
@@ -56,9 +62,9 @@
   text-transform: uppercase;
   line-height: 1;
   overflow: visible;
-  padding: 8px 2px;
 }
 
+/* hover 由底层负责，按钮本身透明 */
 .sm-toggle:focus-visible {
   outline: 2px solid rgba(255, 243, 238, .8);
   outline-offset: 4px;
@@ -129,6 +135,22 @@
 
 [data-position='left'] .staggered-menu-panel { right: auto; left: 0; }
 
+.sm-btn-bg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--sm-btn-w, 116px);
+  height: var(--topbar-h, 46px);
+  background: var(--sm-paper, #fff3ee);
+  border-left: 1px solid rgba(125, 17, 11, .18);
+  z-index: 8;              /* 面板是 10 → 展开后被盖住 */
+  pointer-events: none;
+  transition: opacity .25s ease;
+}
+
+/* 展开时淡出，彻底交给面板 */
+.staggered-menu-wrapper[data-open] .sm-btn-bg { opacity: 0; }
+
 .sm-prelayers {
   position: absolute;
   top: 0;
@@ -173,9 +195,11 @@
   position: relative;
   overflow: hidden;
   line-height: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 14px;
 }
-
-.sm-panel-itemWrap { display: flex; align-items: baseline; justify-content: space-between; }
 
 .sm-panel-item {
   position: relative;
@@ -191,7 +215,7 @@
   transition: color .22s;
   display: inline-block;
   text-decoration: none;
-  padding-right: 1.6em;
+  min-width: 0;
 }
 
 .sm-panel-item:hover { color: var(--sm-accent, #8f120c); }
@@ -202,13 +226,38 @@
   transform-origin: 50% 100%;
 }
 
-.sm-panel-list[data-numbering] { counter-reset: smItem; }
+.sm-panel-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  padding-bottom: .28em;
+  pointer-events: none;
+}
+
+.sm-panel-num {
+  font-family: 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: .12em;
+  color: var(--sm-accent, #8f120c);
+  opacity: var(--sm-num-opacity, 0);
+}
+
+.sm-panel-zh {
+  font-family: var(--font-cn, 'OPPOSans', 'MiSans', system-ui, sans-serif);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .16em;
+  color: rgba(125, 17, 11, .55);
+  white-space: nowrap;
+}
 
 .sm-panel-list[data-numbering] .sm-panel-item::after {
   counter-increment: smItem;
   content: counter(smItem, decimal-leading-zero);
   position: absolute;
-  top: .3em;
+  top: .18em;
   right: 0;
   font-family: 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
   font-size: 10px;

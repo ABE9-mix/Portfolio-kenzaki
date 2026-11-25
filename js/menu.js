@@ -7,11 +7,11 @@ root.id = 'menu-root';
 document.body.appendChild(root);
 
 const menuItems = [
-  { label: 'Index', ariaLabel: '回到首屏', link: '#p1' },
-  { label: 'Structure', ariaLabel: '形式与功能', link: '#p2' },
-  { label: 'Archive', ariaLabel: '选作档案', link: '#p3' },
-  { label: 'Feature', ariaLabel: '形式研究', link: '#p4' },
-  { label: 'Contact', ariaLabel: '联络', link: '#pf' },
+  { label: 'Index', zh: '首页', ariaLabel: '回到首屏', link: '#p1' },
+  { label: 'Idea', zh: '设计理念', ariaLabel: '设计理念', link: '#p2' },
+  { label: 'Archive', zh: '选作档案', ariaLabel: '选作档案', link: '#p3' },
+  { label: 'Feature', zh: '形式研究', ariaLabel: '形式研究', link: '#p4' },
+  { label: 'Contact', zh: '联络', ariaLabel: '联络', link: '#pf' },
 ];
 
 const socialItems = [
@@ -29,9 +29,9 @@ render(
     displayItemNumbering: true,
     colors: ['#e5352b', '#8f120c'],
     accentColor: '#8f120c',
-    menuButtonColor: '#ffffff',
+    menuButtonColor: '#7d110b',
     openMenuButtonColor: '#7d110b',
-    changeMenuColorOnOpen: true,
+    changeMenuColorOnOpen: false,
     isFixed: true,
     closeOnClickAway: true,
   }),

@@ -23,6 +23,7 @@
   --font-mono: 'JetBrains Mono', 'Cascadia Mono', 'SF Mono', Consolas, monospace;
 
   --edge: clamp(18px, 3.2vw, 54px);
+  --topbar-h: 46px;
   --stage-w: min(54vw, 78vh);
 }
 
@@ -176,10 +177,11 @@ body.ready #stage canvas { opacity: 1; }
   right: 0;
   z-index: 6;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 18px;
-  padding: 12px var(--edge);
-  padding-right: calc(var(--edge) + 118px);   /* 给右上角的菜单按钮让位 */
+  height: var(--topbar-h);
+  padding: 0 var(--edge);
+  padding-right: calc(var(--edge) + 150px);   /* 给右上角的菜单按钮让位 */
   border-bottom: 1px solid var(--line-soft);
   text-shadow: 0 1px 12px rgba(120, 14, 8, .55);
   pointer-events: none;
@@ -211,6 +213,9 @@ body.ready #stage canvas { opacity: 1; }
 }
 
 .t1.sm { font-size: clamp(58px, 11.2vw, 172px); }
+
+/* 长单词（SOURCE / PROGRAM 之类）收一档，避免被视口切掉半个字母 */
+.t1.fit { font-size: clamp(52px, 9.2vw, 138px); }
 
 .t2 {
   margin: 20px 0 0;

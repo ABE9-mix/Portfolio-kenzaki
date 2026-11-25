@@ -86,7 +86,7 @@ export const StaggeredMenu = ({
     }
 
     const itemEls = Array.from(panel.querySelectorAll('.sm-panel-itemLabel'));
-    const numberEls = Array.from(panel.querySelectorAll('.sm-panel-list[data-numbering] .sm-panel-item'));
+    const numberEls = Array.from(panel.querySelectorAll('.sm-panel-list[data-numbering] .sm-panel-num'));
     const socialTitle = panel.querySelector('.sm-socials-title');
     const socialLinks = Array.from(panel.querySelectorAll('.sm-socials-link'));
 
@@ -171,7 +171,7 @@ export const StaggeredMenu = ({
       onComplete: () => {
         const itemEls = Array.from(panel.querySelectorAll('.sm-panel-itemLabel'));
         if (itemEls.length) gsap.set(itemEls, { yPercent: 140, rotate: 10 });
-        const numberEls = Array.from(panel.querySelectorAll('.sm-panel-list[data-numbering] .sm-panel-item'));
+        const numberEls = Array.from(panel.querySelectorAll('.sm-panel-list[data-numbering] .sm-panel-num'));
         if (numberEls.length) gsap.set(numberEls, { '--sm-num-opacity': 0 });
         const socialTitle = panel.querySelector('.sm-socials-title');
         const socialLinks = Array.from(panel.querySelectorAll('.sm-socials-link'));
@@ -300,6 +300,8 @@ export const StaggeredMenu = ({
       data-position=${position}
       data-open=${open ? '' : undefined}
     >
+      <div className="sm-btn-bg" aria-hidden="true" />
+
       <div ref=${preLayersRef} className="sm-prelayers" aria-hidden="true">
         ${layerColors.map((c, i) => html`<div key=${i} className="sm-prelayer" style=${{ background: c }} />`)}
       </div>
@@ -338,6 +340,10 @@ export const StaggeredMenu = ({
                     <a className="sm-panel-item" href=${it.link} aria-label=${it.ariaLabel || it.label} data-index=${idx + 1}>
                       <span className="sm-panel-itemLabel">${it.label}</span>
                     </a>
+                    <span className="sm-panel-meta">
+                      ${displayItemNumbering ? html`<span className="sm-panel-num">${String(idx + 1).padStart(2, '0')}</span>` : null}
+                      ${it.zh ? html`<span className="sm-panel-zh">${it.zh}</span>` : null}
+                    </span>
                   </li>`)
               : html`<li className="sm-panel-itemWrap" aria-hidden="true">
                   <span className="sm-panel-item"><span className="sm-panel-itemLabel">No items</span></span>

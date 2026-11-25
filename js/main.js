@@ -436,6 +436,7 @@ function tick(now) {
   if (ready && showStage) {
     // 相机动画在滚动到 02 STRUCTURE（对齐视口顶部）时正好播完
     if (action && clip) {
+      // 保持线性映射：滚动本身已经是 smoothstep，再叠一层会把中段推到 2.2 倍速
       const at = Math.min(current / ANIM_END, 1);
       action.time = at * clip.duration;
       mixer.update(0);
