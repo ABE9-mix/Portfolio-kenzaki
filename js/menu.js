@@ -15,9 +15,8 @@ const menuItems = [
 ];
 
 const socialItems = [
-  { label: 'Mail', link: 'mailto:hello@example.com' },
-  { label: 'Web', link: '#' },
-  { label: 'Social', link: '#' },
+  { label: 'Mail', link: 'mailto:ABE922mix@gmail.com' },
+  { label: 'GitHub', link: 'https://github.com/ABE9-mix' },
 ];
 
 render(
