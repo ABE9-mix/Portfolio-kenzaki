@@ -1115,22 +1115,78 @@ body.ready #loader { opacity: 0; }
   }
   .gal-track { gap: 8px; }
 
-  /* 01/02 窄屏：取消三列栅格；文字压在网点上，用自下而上的同色veil保证可读 */
+  /* ── 01/02 竖屏版式（手排，不走三列栅格） ── */
   .panel.flank {
     display: block;
-    padding: calc(56vh + 22px) var(--edge) 9vh;
-    background: linear-gradient(to top, var(--red) 0%, var(--red) 42%, rgba(229, 53, 43, 0) 74%);
+    position: relative;
+    min-height: 100dvh;
+    padding: 0;
+    overflow: hidden;            /* 不画底色：页面红由 body 提供，否则会盖住 3D 画布 */
   }
+
   .panel.flank .col-l,
   .panel.flank .col-r {
-    max-width: 100%;
-    justify-self: auto;
-    padding-left: 0;
-    padding-right: 0;
+    max-width: none;
+    padding: 0;
+    transform: none;             /* 竖屏不要鼠标视差位移 */
+    transition: none;
   }
-  .panel.flank .col-r { margin-top: 26px; }
   .panel.flank .t1,
-  .panel.flank .t1.fit { font-size: clamp(38px, 11vw, 76px); }
+  .panel.flank .t2,
+  .panel.flank .eyebrow { transform: none; }
+
+  /* —— 01：上半屏给三维，下半屏手排文字 —— */
+  /* 用 left/right:0 + padding 定位，避免 width:100% 与 left/right 打架导致溢出 */
+  #p1 .col-l,
+  #p1 .col-r {
+    position: absolute;
+    left: 0; right: 0;
+    width: auto;
+    padding-left: var(--edge);
+    padding-right: var(--edge);
+  }
+  #p1 .col-l { top: calc(53dvh + 16px); }
+  #p1 .col-r { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+
+  #p1 .eyebrow { margin-bottom: 10px; }
+  #p1 .top-sub { font-size: 17px; letter-spacing: .14em; margin: 0; }
+  #p1 .rule { margin: 15px 0 16px; }
+  #p1 .lede { margin: 0; font-size: 13px; line-height: 1.7; max-width: none; }
+  #p1 .lede span { font-size: 12.5px; line-height: 1.75; display: block; margin-top: 6px; }
+
+  /* 三条索引并成一行三列，省掉纵向一大截 */
+  #p1 .idx { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 0; }
+  #p1 .idx li {
+    display: block;
+    padding: 9px 0 0;
+    border-top: 1px solid rgba(255, 243, 238, .28);
+    margin-right: 10px;
+  }
+  #p1 .idx li:last-child { margin-right: 0; }
+  #p1 .idx .n { display: block; margin: 0 0 6px; font-size: 8.5px; }
+  #p1 .scroll { display: none; }
+
+  /* —— 02：文字从三维下方开始，单列顺排 —— */
+  #p2 { padding: calc(42dvh + 8px) var(--edge) calc(18px + env(safe-area-inset-bottom, 0px)); }
+  #p2 .col-l, #p2 .col-r { position: relative; left: auto; right: auto; top: auto; bottom: auto; }
+  #p2 .col-r { margin-top: 14px; }
+
+  /* —— 移动端字号下限：正文 14，注释 11，小标签 11 —— */
+  .panel.flank .eyebrow { font-size: 11px; letter-spacing: .2em; margin-bottom: 10px; }
+  .panel.flank .t2 { font-size: 15px; letter-spacing: .12em; }
+  .panel.flank .lede { font-size: 14px; line-height: 1.6; }
+  .panel.flank .lede span { font-size: 13.5px; line-height: 1.72; }
+  .panel.flank .rows h3 { font-size: 15px; }
+  .panel.flank .rows p { font-size: 13px; line-height: 1.6; }
+  .panel.flank .note { font-size: 11px; line-height: 1.5; letter-spacing: .02em; }
+  .panel.flank .idx li { font-size: 15px; }
+  .panel.flank .idx .n { font-size: 10px; }
+
+  #p2 .t1, #p2 .t1.fit { font-size: clamp(32px, 9vw, 52px); line-height: .94; }
+  #p2 .t2 { margin-top: 12px; }
+  #p2 .rule { margin: 10px 0 10px; }
+  #p2 .rows li { padding: 7px 0; }
+  #p2 .col-r { margin-top: 10px; }
 
   /* 窄屏顶栏：长标签会折成三行，直接去掉，只留进度数字 */
   .top > .t4:not(.num) { display: none; }
@@ -1180,8 +1236,14 @@ body.ready #loader { opacity: 0; }
 
   :root { --stage-w: 100vw; }
 
-  /* 窄屏也让画布铺满整屏，否则网点会在 58vh 处截断成一条硬边 */
-  #stage { height: 100vh; height: 100dvh; }
+  /* 竖屏：画布仍铺满（相机取景按全屏调过），底部的网点/模型用 CSS 渐变淡出到纯色 */
+  /* 竖屏：画布占满，但下半部分用遮罩淡出到纯色 —— 文字区就是干净的红，
+     模型只在 44% 以上可见（这不是"底板"，是画布自身的淡出，不会有硬边） */
+  #stage {
+    inset: 0; height: 100dvh;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 38%, rgba(0,0,0,0) 50%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 38%, rgba(0,0,0,0) 50%);
+  }
 
   .panel {
     align-items: flex-end;
