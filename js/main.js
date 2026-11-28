@@ -49,6 +49,7 @@ const parallax = {
   ampRot: 0.131,        // 约 7.5°
   yawBias: -0.10,       // 整体偏置（弧度 ≈ -5.7°）
   biasScale: 1,         // 倾斜模式下半量偏置，避免模型整体跑偏
+  _px: 9, _py: 9,       // 上次写入 CSS 的视差值（哨兵值，保证首帧必写）
   tilt: { base: null, samples: [], ready: false, range: 22 },
 };
 const _pq = new THREE.Quaternion();
@@ -556,6 +557,15 @@ function tick(now) {
       const k = 1 - Math.exp(-dt * 3.4);
       parallax.cur.x += (parallax.tgt.x - parallax.cur.x) * k;
       parallax.cur.y += (parallax.tgt.y - parallax.cur.y) * k;
+
+      // 文案层的轻微位移用同一组视差值，和模型运动同步
+      if (Math.abs(parallax.cur.x - parallax._px) > 0.004 || Math.abs(parallax.cur.y - parallax._py) > 0.004) {
+        parallax._px = parallax.cur.x;
+        parallax._py = parallax.cur.y;
+        const rs = document.documentElement.style;
+        rs.setProperty('--px', parallax.cur.x.toFixed(4));
+        rs.setProperty('--py', parallax.cur.y.toFixed(4));
+      }
 
       // 绕「模型中心」旋转：位置沿弧线走 + 朝向同步转，
       // 这样转动的是观察角度，模型始终留在画面里（原地转头会把模型甩出去）

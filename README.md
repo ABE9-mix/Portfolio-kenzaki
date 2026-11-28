@@ -69,6 +69,28 @@ node server.mjs 8801
 
 竖屏把虚拟舞台比例取接近视口（`w*0.92`）而不是 `0.53w`，再 `camera.setViewOffset(w, h, 0, h*0.14, w, h)` 把取景框下移 → 雕像在画面里上抬。fov 从 45° 降到 28.5°，主体完整可见。桌面走原分支并 `clearViewOffset()`。
 
+#### 文案随鼠标的轻微视差
+
+`main.js` 每帧把阻尼后的视差值写到根节点：
+
+```js
+rs.setProperty('--px', parallax.cur.x.toFixed(4));   // -1..1
+rs.setProperty('--py', parallax.cur.y.toFixed(4));
+```
+
+（差值 > 0.004 才写，避免每帧触发样式重算。）
+
+CSS 侧按层乘不同系数，幅度刻意压小：
+
+| 层 | 位移 |
+|---|---|
+| `.col-l` | `-9px / +6px` |
+| `.col-r` | `-6px / +4px` |
+| 栏内 `.t1/.t2/.eyebrow` | 再 `-5px / +3px`（和正文形成内外层差） |
+| `#p1 .hero-title` | 只做纵向 `+6px`（横向移会露出通栏空隙） |
+
+左右栏系数不同 → 文字之间有细微的深度差，不是整体平移。`prefers-reduced-motion` 下全部 `transform: none`。
+
 ### 01 / 02 版式：三维居中，文案分列两侧
 
 ```css

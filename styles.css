@@ -312,6 +312,49 @@ main {
 
 .panel.flank .t2 { font-size: clamp(13px, 1.1vw, 17px); letter-spacing: .2em; }
 .panel.flank .lede { max-width: 100%; }
+
+/* ── 01/02 文案：跟随鼠标的轻微视差（与 3D 用同一组 --px / --py） ──
+   --px/--py 是 -1..1 的归一化视差，由 main.js 每帧写入（已阻尼过）。
+   幅度刻意压得很小：只做「文字浮在模型前面」的深度暗示，不抢阅读。 */
+.panel.flank .col-l,
+.panel.flank .col-r {
+  will-change: transform;
+  transition: transform .09s linear;
+}
+
+/* 左栏离视线稍远 → 位移大一点；右栏近一点 → 小一点，形成内外层差 */
+.panel.flank .col-l { transform: translate3d(calc(var(--px, 0) * -9px), calc(var(--py, 0) * 6px), 0); }
+.panel.flank .col-r { transform: translate3d(calc(var(--px, 0) * -6px), calc(var(--py, 0) * 4px), 0); }
+
+/* 标题层在栏内再多一点点，比正文「更前」 */
+.panel.flank .t1,
+.panel.flank .t2,
+.panel.flank .eyebrow {
+  will-change: transform;
+  transition: transform .09s linear;
+  transform: translate3d(calc(var(--px, 0) * -5px), calc(var(--py, 0) * 3px), 0);
+}
+
+/* VENUS 通栏字只做纵向微移（横向移会露出边缘空隙） */
+#p1 .hero-title {
+  will-change: transform;
+  transition: transform .09s linear;
+  transform: translate3d(0, calc(var(--py, 0) * 6px), 0);
+}
+
+/* 文案排版微调：正文行高松一点，中文小字字距收一点，读起来更整 */
+.panel.flank .lede { line-height: 1.62; }
+.panel.flank .lede span { line-height: 1.9; letter-spacing: .01em; }
+.panel.flank .idx li { padding: 10px 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .panel.flank .col-l,
+  .panel.flank .col-r,
+  .panel.flank .t1,
+  .panel.flank .t2,
+  .panel.flank .eyebrow,
+  #p1 .hero-title { transform: none; }
+}
 .panel.flank .idx { margin-top: 0; }
 .panel.flank .scroll { margin-top: 24px; }
 .panel.flank .rows { max-width: 100%; }
