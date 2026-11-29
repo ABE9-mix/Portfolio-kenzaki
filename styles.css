@@ -191,6 +191,14 @@ body.ready #stage canvas { opacity: 1; }
   color: var(--white);
 }
 
+/* 进度是 00→100，数字宽度变化会把左侧标签推来推去；预留固定宽度 */
+#progressLabel {
+  display: inline-block;
+  min-width: 4.2ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .top .grow { flex: 1; }
 
 /* ── 四层字号 ─────────────────────────────────────── */
@@ -1167,9 +1175,8 @@ body.ready #loader { opacity: 0; }
   #p1 .scroll { display: none; }
 
   /* —— 02：文字从三维下方开始，单列顺排 —— */
-  #p2 { padding: calc(42dvh + 8px) var(--edge) calc(18px + env(safe-area-inset-bottom, 0px)); }
+  #p2 { padding: calc(40dvh + 8px) var(--edge) calc(9px + env(safe-area-inset-bottom, 0px)); }
   #p2 .col-l, #p2 .col-r { position: relative; left: auto; right: auto; top: auto; bottom: auto; }
-  #p2 .col-r { margin-top: 14px; }
 
   /* —— 移动端字号下限：正文 14，注释 11，小标签 11 —— */
   .panel.flank .eyebrow { font-size: 11px; letter-spacing: .2em; margin-bottom: 10px; }
@@ -1184,9 +1191,9 @@ body.ready #loader { opacity: 0; }
 
   #p2 .t1, #p2 .t1.fit { font-size: clamp(32px, 9vw, 52px); line-height: .94; }
   #p2 .t2 { margin-top: 12px; }
-  #p2 .rule { margin: 10px 0 10px; }
-  #p2 .rows li { padding: 7px 0; }
-  #p2 .col-r { margin-top: 10px; }
+  #p2 .rule { margin: 8px 0; }
+  #p2 .rows li { padding: 5px 0; }
+  #p2 .col-r { margin-top: 8px; }
 
   /* 窄屏顶栏：长标签会折成三行，直接去掉，只留进度数字 */
   .top > .t4:not(.num) { display: none; }
@@ -1264,6 +1271,200 @@ body.ready #loader { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   #stage canvas { transition: none; }
+}
+
+/* ============================================================
+   加载编舞：3D 画布 / 首屏文字 / 图片占位与解码淡入
+   ============================================================ */
+
+/* ── 3D 画布：空载时先铺一层极淡的点阵，模型就绪后第二拍淡入 ── */
+#stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 47%, rgba(255, 243, 238, .20) 0 1px, transparent 1.35px) 0 0 / 18px 18px,
+    radial-gradient(ellipse at 50% 46%, rgba(255, 243, 238, .08), transparent 54%);
+  opacity: .46;
+  transition: opacity .55s ease .15s;
+}
+body.ready #stage::before { opacity: 0; }
+
+#stage canvas {
+  position: relative;
+  z-index: 1;
+  opacity: 0;
+  scale: 1.018;
+  transition:
+    opacity 1s cubic-bezier(.2, .7, .2, 1) .45s,
+    scale 1.35s cubic-bezier(.16, .8, .24, 1) .45s;
+}
+body.ready #stage canvas { opacity: 1; scale: 1; }
+
+/* ── 首屏文字：三拍入场；用独立的 translate/scale 属性，不打断鼠标视差的 transform ── */
+@keyframes introUp {
+  from { opacity: 0; translate: 0 14px; }
+  to   { opacity: 1; translate: 0 0; }
+}
+@keyframes introTitle {
+  from { opacity: 0; translate: 0 26px; }
+  to   { opacity: 1; translate: 0 0; }
+}
+
+.js #p1 .col-l > *,
+.js #p1 .col-r > * {
+  animation: introUp .64s cubic-bezier(.2, .7, .2, 1) both;
+}
+.js #p1 .col-l > :nth-child(1) { animation-delay: .10s; }
+.js #p1 .col-l > :nth-child(2) { animation-delay: .17s; }
+.js #p1 .col-l > :nth-child(3) { animation-delay: .24s; }
+.js #p1 .col-l > :nth-child(4) { animation-delay: .32s; }
+.js #p1 .col-r > :nth-child(1) { animation-delay: .40s; }
+.js #p1 .col-r > :nth-child(2) { animation-delay: .56s; }
+.js #p1 .hero-title {
+  animation: introTitle .82s cubic-bezier(.2, .7, .2, 1) .18s both;
+}
+
+/* 加载条移到顶栏下方，避免慢网时压住 VENUS 标题 / 移动端索引 */
+#loader {
+  top: calc(var(--topbar-h) + 12px);
+  bottom: auto;
+  z-index: 8;
+}
+
+/* ── 图片：占位纸纹 + 解码后淡入 ───────────────────── */
+.media {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  isolation: isolate;
+  background-color: #141412;
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(229, 53, 43, .22) 1.2px, transparent 1.4px),
+    radial-gradient(circle at 50% 50%, rgba(255, 243, 238, .055) 1.1px, transparent 1.25px);
+  background-size: 18px 18px, 36px 36px;
+  background-position: 0 0, 9px 9px;
+}
+.media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(112deg, transparent 32%, rgba(255, 243, 238, .06) 48%, transparent 64%);
+  opacity: .72;
+  transition: opacity .42s ease;
+}
+.media.is-loaded::after { opacity: 0; }
+
+.media > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.gal-cell {
+  width: 100%;
+  flex: 0 0 auto;
+  aspect-ratio: var(--media-ratio, 1100 / 700);
+}
+
+.media--avatar {
+  flex: 0 0 58px;
+  width: 58px;
+  height: 44px;
+  background: #000;
+}
+.media--avatar > img { object-fit: contain; }
+.media--avatar::after { display: none; }
+
+.media--qr {
+  width: 100%;
+  aspect-ratio: 1;
+  background: #fff;
+}
+.media--qr > img { object-fit: contain; }
+.media--qr::after { display: none; }
+
+/* 04：现有 figure 就是固定尺寸的占位框 */
+.feature-media {
+  background-color: #141412;
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(229, 53, 43, .18) 1.3px, transparent 1.5px),
+    radial-gradient(circle at 50% 50%, rgba(255, 243, 238, .05) 1.1px, transparent 1.25px);
+  background-size: 22px 22px, 44px 44px;
+  background-position: 0 0, 11px 11px;
+}
+.feature-media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(112deg, transparent 30%, rgba(255, 243, 238, .055) 48%, transparent 66%);
+  opacity: .7;
+  transition: opacity .5s ease;
+}
+.feature-media.is-loaded::after { opacity: 0; }
+
+.js .media-img {
+  opacity: 0;
+  translate: 0 8px;
+  scale: 1.012;
+  transition:
+    opacity .36s cubic-bezier(.2, .7, .2, 1),
+    translate .42s cubic-bezier(.2, .7, .2, 1),
+    scale .42s cubic-bezier(.2, .7, .2, 1);
+}
+.js .media-img.is-loaded {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+}
+
+/* ── 移动端字号兜底（与原有 390×844 手排版式并行） ── */
+@media (max-width: 900px) {
+  #loader {
+    top: calc(var(--topbar-h) + 9px);
+    bottom: auto;
+    left: var(--edge);
+  }
+  #p1 .col-r {
+    left: var(--edge);
+    right: auto;
+    width: calc(100% - var(--edge) * 2);
+    padding-left: 0;
+    padding-right: 0;
+  }
+  #p1 .lede { font-size: 14px; }
+  #p1 .lede span { font-size: 14px; line-height: 1.7; }
+  #p1 .idx .n { font-size: 11px; }
+  .panel.flank .rows .n { font-size: 11px; }
+  .panel.flank .rows p { font-size: 14px; line-height: 1.55; }
+  .panel.flank .lede span { font-size: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #stage::before { display: none; }
+  #stage canvas { transition: none; scale: 1; }
+  .js #p1 .col-l > *,
+  .js #p1 .col-r > *,
+  .js #p1 .hero-title {
+    animation: none !important;
+    opacity: 1 !important;
+    translate: none !important;
+  }
+  .js .media-img {
+    opacity: 1;
+    translate: none;
+    scale: 1;
+    transition: none;
+  }
+  .media::after,
+  .feature-media::after { display: none; }
 }
 
 
