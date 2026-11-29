@@ -1059,10 +1059,17 @@ main {
   letter-spacing: .26em;
   text-transform: uppercase;
   color: var(--faint);
-  transition: opacity .5s;
+  visibility: visible;
+  transition: opacity .3s ease, visibility 0s linear 0s;
 }
 
-body.ready #loader { opacity: 0; }
+/* 只属于首屏：模型就绪或离开首屏都收起；回到首屏时若模型仍在加载会重新出现 */
+body.ready #loader,
+body.left-hero #loader {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .3s ease, visibility 0s linear .3s;
+}
 
 /* ── hero：VENUS 两端对齐、横贯全宽、贴底 ─────────── */
 #p1 {

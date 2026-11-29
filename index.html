@@ -330,6 +330,18 @@
 <button id="tiltBtn" class="tilt-btn" type="button" hidden>启用重力感应</button>
 
 <div id="loader">Loading sculpture…</div>
+<script>
+/* 关键首屏 UI：不依赖 three.js 模块下载，滚动过半屏立即收起 loader */
+(function () {
+  function syncLoader() {
+    document.body.classList.toggle('left-hero', window.scrollY > innerHeight * 0.5);
+  }
+  addEventListener('scroll', syncLoader, { passive: true });
+  addEventListener('resize', syncLoader, { passive: true });
+  addEventListener('pageshow', syncLoader);
+  syncLoader();
+})();
+</script>
 
 <script type="module" src="./js/media.js"></script>
 <script type="module" src="./js/background.js"></script>
