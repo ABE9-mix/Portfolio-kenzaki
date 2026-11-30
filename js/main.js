@@ -641,13 +641,14 @@ addEventListener('keydown', (e) => {
         // 只有「从 02 往下进入 03」才播分层揭示；
         // 从 04 往上滑回 03 只把内容直接显出来
         const downward = (window.__snapDir ?? 1) > 0;
-        p3.classList.remove('in', 'wipe');
+        p3.classList.remove('in', 'wipe', 'reveal');
         void p3.offsetWidth;          // 强制重排，保证动画能重播
         p3.classList.add('in');
-        if (downward) p3.classList.add('wipe');
+        // 向下进入：三层色板揭示；从 04 向上滑回：内容自下而上滑入（不播色板）
+        p3.classList.add(downward ? 'wipe' : 'reveal');
       } else if (e.intersectionRatio < 0.02) {
         armed = true;
-        p3.classList.remove('in', 'wipe');
+        p3.classList.remove('in', 'wipe', 'reveal');
       }
     }
   }, { threshold: [0, 0.02, 0.45, 0.6] });

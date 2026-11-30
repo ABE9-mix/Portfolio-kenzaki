@@ -554,6 +554,25 @@ main {
 .p3-anim.in .gal-wrap { opacity: 1; }
 
 @keyframes p3Fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* 从 04 向上滑回 03：内容自下而上滑入，避免硬切 */
+@keyframes p3Rise {
+  from { opacity: 0; transform: translate3d(0, 34px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.p3-anim.in.reveal .gal-wrap {
+  animation: p3Rise 680ms cubic-bezier(.22,.75,.22,1) both;
+}
+
+.p3-anim.in.reveal .gal-head > * {
+  animation: p3Rise 560ms cubic-bezier(.22,.75,.22,1) both;
+}
+
+.p3-anim.in.reveal .gal-head > *:nth-child(1) { animation-delay: 30ms; }
+.p3-anim.in.reveal .gal-head > *:nth-child(2) { animation-delay: 90ms; }
+.p3-anim.in.reveal .gal-head > *:nth-child(3) { animation-delay: 150ms; }
+.p3-anim.in.reveal .gal-head > *:nth-child(4) { animation-delay: 210ms; }
 .p3-anim.in.wipe .gal-wrap { animation: p3Fade 620ms ease 520ms both; }
 
 @keyframes headUp {
@@ -710,10 +729,12 @@ main {
 /* 真实产品图：contain 不裁切，居中铺在版心里 */
 .feature-media {
   position: absolute;
-  left: 0;
-  right: 0;
+  /* 横向出血到视口两边，纵向一直落到版面底边 */
+  left: calc(var(--edge) * -1);
+  right: calc(var(--edge) * -1);
   top: 16%;
   bottom: 0;
+  border: 0;
   z-index: 0;
   margin: 0;
   display: block;
@@ -725,7 +746,7 @@ main {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 62%;
+  object-position: 50% 58%;
 }
 
 /* 04 网点层：原来占位图的点阵，用渐变遮罩只留右半边 */
@@ -934,6 +955,60 @@ main {
 
 .pf-media .deco-guide i:first-child { left: 0; }
 .pf-media .deco-guide i:last-child { right: 0; }
+
+/* ── 05 底部通栏图 ─────────────────────────────── */
+#pf {
+  position: relative;
+  overflow: hidden;
+  padding-bottom: 0;
+  --band: clamp(210px, 40vh, 400px);
+}
+
+.pf-band {
+  position: absolute;
+  left: calc(var(--edge) * -1);
+  right: calc(var(--edge) * -1);
+  bottom: 0;
+  height: var(--band);
+  margin: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pf-band img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 42%;
+  filter: saturate(.94) contrast(1.02);
+}
+
+/* 四缘羽化：不留照片的硬边，只让机器从暗里浮出来 */
+.pf-band {
+  -webkit-mask-image: radial-gradient(ellipse 82% 108% at 50% 100%, #000 42%, rgba(0,0,0,.55) 76%, transparent 100%);
+  mask-image: radial-gradient(ellipse 82% 108% at 50% 100%, #000 42%, rgba(0,0,0,.55) 76%, transparent 100%);
+}
+
+/* 上缘融进黑卡，读起来是页脚而不是贴上去的照片 */
+.pf-band::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom,
+    #0a0a09 0%,
+    #0a0a09 26%,
+    rgba(10, 10, 9, .82) 46%,
+    rgba(10, 10, 9, .3) 74%,
+    rgba(10, 10, 9, 0) 100%);
+}
+
+.pf-grid {
+  position: relative;
+  z-index: 1;
+  padding-bottom: calc(var(--band) * .34);
+}
 
 /* ── 05：微信小卡片 ─────────────────────────────── */
 .wx-card {
@@ -1458,6 +1533,10 @@ body.ready #stage canvas { opacity: 1; scale: 1; }
   .panel.flank .rows .n { font-size: 11px; }
   .panel.flank .rows p { font-size: 14px; line-height: 1.55; }
   .panel.flank .lede span { font-size: 14px; }
+
+  /* 05：窄屏内容本来就占满一屏，底部通栏图会把它顶出视口，直接不显示 */
+  .pf-band { display: none; }
+  .pf-grid { padding-bottom: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

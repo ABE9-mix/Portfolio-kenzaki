@@ -63,6 +63,23 @@ node server.mjs 8801
 实测（1440×900）：idle rows 176px / h3 28.08px / p maxH 0；hover rows 286px / h3 15px / p maxH 96px、opacity 1。
 1280×720 展开后底部仍余 142px，不溢出。
 
+## 03 的两种进入方式
+
+| 进入方向 | 类名 | 效果 |
+|---|---|---|
+| 从 02 向下 | `.in.wipe` | 三层色板（红→深红→近黑）自下而上扫过，再依次退出，内容随后浮出 |
+| 从 04 向上 | `.in.reveal` | **不播色板**，内容整体自下而上滑入（`p3Rise` 680ms，`translateY 34px`），标题行 30/90/150/210ms 错位 |
+
+方向来自 `window.__snapDir`（`scroll.js` 的 `go()` / `animateTo()` 写入）。
+
+## 04 / 05 的底部图
+
+- **04 FORM STUDY**：`.feature-media` 左右负边距出血到视口两边（`calc(var(--edge) * -1)`），纵向 16% → 版面底边，`object-fit: cover`。
+  图片走 `srcset`：`hero-machine.webp`(1400w) + `hero-machine@2x.webp`(2600w)，源图 2699×1552 直接用 lanczos 缩，不再二次压缩。
+- **05 CONTACT**：`.pf-band` 底部通栏图（`--band: clamp(210px, 40vh, 400px)`），
+  上缘用 `linear-gradient` 融进 `#0a0a09`，四缘用 `radial-gradient` 羽化，避免出现照片硬边。
+  窄屏（≤900px）**不显示**——手机上文字本身已经占满一屏，加图会把它顶出视口。
+
 ## 03 照片墙
 
 右侧无界瀑布流，4 条轨道，每条放全部 19 张再复制一份做无缝循环。
