@@ -21,7 +21,10 @@ const renderer = new THREE.WebGLRenderer({
   alpha: true,
   powerPreference: 'high-performance',
 });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+// 全屏半调 pass 是逐片元着色，2x 高分屏等于 5.2M 片元/帧。
+// 网点本身就看不出 2x 的锐度，压到 1.5x 能把片元量砍掉约 44%。
+const MAX_DPR = 1.5;
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, MAX_DPR));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.AgXToneMapping || THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.33;
@@ -391,6 +394,7 @@ gltfLoader.load(
 
     resize();
     ready = true;
+  markDirty();
     document.body.classList.add('ready');
     if (loaderEl) loaderEl.textContent = 'SCAN 2.8M → 90K';
     window.__venus = { THREE, scene, camera, mixer, action, clip, renderer, postMat, rt, center, size };
@@ -419,6 +423,7 @@ readScroll();
 /* ── 桌面：鼠标位置 ── */
 if (parallax.mode === 'pointer') {
   addEventListener('pointermove', (e) => {
+    markDirty();
     parallax.tgt.set(
       (e.clientX / innerWidth) * 2 - 1,
       -((e.clientY / innerHeight) * 2 - 1)
@@ -515,6 +520,12 @@ if (parallax.mode === 'tilt') {
 let last = performance.now();
 let lastPct = -1;
 
+/* 按需渲染：只有当画面真的会变时才跑 render。
+   静止时（不滚动、鼠标不动、动画已播完）整帧直接跳过 ——
+   这是「放着一会儿越来越卡」的正解：GPU 不再持续满载发热。 */
+let dirty = true;
+const markDirty = () => { dirty = true; };
+
 /* 动画结束点 = #p2 顶部对齐视口时的滚动进度（resize 时重算） */
 let ANIM_END = 0.4;
 function computeAnimEnd() {
@@ -529,15 +540,26 @@ function tick(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
 
+  const prevCurrent = current;
   current += (target - current) * (1 - Math.exp(-dt * 6.6));
   if (Math.abs(target - current) < 0.0004) current = target;
+  if (current !== prevCurrent) dirty = true;
+
+  // 视差还在收敛 → 必须继续出帧，否则按需渲染会把阻尼掐死在第一帧
+  if (ready && parallax.enabled &&
+      (Math.abs(parallax.tgt.x - parallax.cur.x) > 0.0015 ||
+       Math.abs(parallax.tgt.y - parallax.cur.y) > 0.0015)) {
+    dirty = true;
+  }
 
   // 3D 只在前两页展示：滚过 02 之后淡出并停止渲染（省 GPU）
   const stageEl = document.querySelector('#stage');
   const showStage = current < 0.52;
-  if (stageEl) stageEl.classList.toggle('hide', !showStage);
+  if (stageEl && stageEl.classList.contains('hide') === showStage) {
+    stageEl.classList.toggle('hide', !showStage);
+  }
 
-  if (ready && showStage) {
+  if (ready && showStage && dirty) {
     // 相机动画在滚动到 02 STRUCTURE（对齐视口顶部）时正好播完
     if (action && clip) {
       // 保持线性映射：滚动本身已经是 smoothstep，再叠一层会把中段推到 2.2 倍速
@@ -555,11 +577,13 @@ function tick(now) {
     // ── 鼠标视差：叠在 renderCam 上 ──
     if (renderCam && parallax.enabled) {
       const k = 1 - Math.exp(-dt * 3.4);
+      const px0 = parallax.cur.x, py0 = parallax.cur.y;
       parallax.cur.x += (parallax.tgt.x - parallax.cur.x) * k;
       parallax.cur.y += (parallax.tgt.y - parallax.cur.y) * k;
+      if (Math.abs(parallax.cur.x - px0) > 1e-5 || Math.abs(parallax.cur.y - py0) > 1e-5) dirty = true;
 
       // 文案层的轻微位移用同一组视差值，和模型运动同步
-      if (Math.abs(parallax.cur.x - parallax._px) > 0.004 || Math.abs(parallax.cur.y - parallax._py) > 0.004) {
+      if (Math.abs(parallax.cur.x - parallax._px) > 0.008 || Math.abs(parallax.cur.y - parallax._py) > 0.008) {
         parallax._px = parallax.cur.x;
         parallax._py = parallax.cur.y;
         const rs = document.documentElement.style;
@@ -597,6 +621,8 @@ function tick(now) {
     renderer.clear();
     if (EFFECT === 'halftone') renderer.render(hScene, quadCam);
     else if (EFFECT === 'mosaic') renderer.render(quadScene, quadCam);
+
+    dirty = false;
   }
 
   const pct = Math.round(current * 100);
@@ -610,7 +636,13 @@ function tick(now) {
 
 requestAnimationFrame(tick);
 
-window.__effect = (v) => { EFFECT = v; return EFFECT; };
+window.__effect = (v) => { EFFECT = v; dirty = true; return EFFECT; };
+window.__redraw = () => { dirty = true; return true; };   // 给截图/调试用：强制出下一帧
+
+/* 按需渲染的保险丝：切标签回来 / 上下文丢失后必须补一帧，否则画布可能是空的 */
+document.addEventListener('visibilitychange', () => { if (!document.hidden) dirty = true; });
+addEventListener('pageshow', () => { dirty = true; });
+document.querySelector('#view')?.addEventListener('webglcontextrestored', () => { dirty = true; });
 window.__parallax = parallax;
 window.__renderCam = () => renderCam;
 window.__tuneHalftone = (o) => { Object.assign(window.__h, o); return true; };
@@ -652,6 +684,23 @@ addEventListener('keydown', (e) => {
       }
     }
   }, { threshold: [0, 0.02, 0.45, 0.6] });
+
+  io.observe(p3);
+})();
+
+/* 瀑布流在看不见时暂停：4 条无限 CSS 动画会让整棵画廊每帧重算样式，
+   停在 01/02 时这部分开销完全是浪费（实测 idle recalc ≈ 60 次/秒）。 */
+(function () {
+  const wrap = document.querySelector('.gal-wrap');
+  const p3 = document.querySelector('#p3');
+  if (!wrap || !p3 || !('IntersectionObserver' in window)) return;
+
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const active = e.isIntersecting && e.intersectionRatio > 0.02;
+      wrap.classList.toggle('is-paused', !active);
+    }
+  }, { threshold: [0, 0.02, 0.15] });
 
   io.observe(p3);
 })();

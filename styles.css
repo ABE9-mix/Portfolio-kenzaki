@@ -326,8 +326,8 @@ main {
    幅度刻意压得很小：只做「文字浮在模型前面」的深度暗示，不抢阅读。 */
 .panel.flank .col-l,
 .panel.flank .col-r {
-  will-change: transform;
-  transition: transform .09s linear;
+  /* 由 JS 每帧写 --px/--py，本身就连续；不要再叠 90ms 过渡（每帧都会重启）
+     也不给 will-change：临时提升 25 个合成层会长期占显存 */
 }
 
 /* 左栏离视线稍远 → 位移大一点；右栏近一点 → 小一点，形成内外层差
@@ -345,8 +345,6 @@ main {
 /* 装饰元素也吃同一组视差：各给不同系数与正负号，形成前后分层 */
 #deco > div {
   translate: calc(var(--px, 0) * var(--dx, 0) * 1px) calc(var(--py, 0) * var(--dy, 0) * 1px);
-  transition: translate .09s linear;
-  will-change: translate;
 }
 #deco .d-ring  { --dx: -16; --dy: -11; }
 #deco .d-arc   { --dx:  20; --dy:  13; }
@@ -357,8 +355,6 @@ main {
 
 /* VENUS 通栏字只做纵向微移（横向移会露出边缘空隙） */
 #p1 .hero-title {
-  will-change: transform;
-  transition: transform .09s linear;
   transform: translate3d(0, calc(var(--py, 0) * 6px), 0);
 }
 
@@ -657,6 +653,9 @@ main {
 
 /* 悬停暂停，方便细看 */
 .gallery:hover .gal-track { animation-play-state: paused; }
+
+/* 离开 03 时暂停瀑布流：4 条无限动画即使看不见，也每帧触发整棵画廊的样式重算 */
+.gal-wrap.is-paused .gal-track { animation-play-state: paused; }
 
 @media (prefers-reduced-motion: reduce) {
   .gal-track { animation: none; }
@@ -1548,7 +1547,6 @@ html.has-hover.flank-wide #p1 .top-sub {
 html.has-hover.flank-wide #p1 .top-sub .ts-a,
 html.has-hover.flank-wide #p1 .top-sub .ts-b {
   display: inline-block;
-  will-change: translate;
 }
 /* 后半句压暗一档，和前半句拉开，但仍是同一行的第二层级 */
 html.has-hover.flank-wide #p1 .top-sub .ts-b { color: rgba(255, 243, 238, .62); transition: color .34s ease; }
