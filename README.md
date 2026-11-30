@@ -40,6 +40,29 @@ node server.mjs 8801
 | 04 | `#p4` | **黑卡** | 产品图 hero + FORM STUDY 叠字 | ❌ |
 | 05 | `#pf` | **黑卡** | GET IN TOUCH + 微信小卡片（头像 / 二维码） | ❌ |
 
+## 01 / 02 的鼠标内容（指针设备，≥901px 且 hover:hover）
+
+触屏保持原来的常显排版，只有指针设备进这套交互。
+
+**02 细则：折叠 → 悬停展开**
+
+- 待机：只有三条大标题（`clamp(22px,1.95vw,30px)`），细则 `max-height:0`，序号弱化到 `opacity .8`
+- 悬停整组 `.rows:hover`（或 `:focus-within`）：三条**同时**展开——标题收到 15px，细则 `max-height:0→8em` + 淡入，序号转实
+- 提示：每条右上角一个 11px 细＋（`li::after` 两条 linear-gradient 十字），展开时 `rotate:45deg` 变 ×
+- 单条悬停：该条序号与＋转主色，分割线提亮
+
+**01 索引：划过一行**
+
+- `padding-left` 0 → 20px，`::before` 从 0 长出 13px 红线，序号转主色，分割线提亮
+
+> 关键坑：这些规则必须用 `#p1` / `#p2` 提权。前面的 `.panel.flank .rows h3 { font-size: 15px }`（`0,2,1`）会压过 `.rows h3`（`0,1,1`），
+> 大标题根本不生效——实测 idle h3 一直是 14px。
+>
+> 键盘：`<ol class="rows" tabindex="0">` + `:focus-within`，Tab 到列表即展开，`:focus-visible` 有虚线框。
+
+实测（1440×900）：idle rows 176px / h3 28.08px / p maxH 0；hover rows 286px / h3 15px / p maxH 96px、opacity 1。
+1280×720 展开后底部仍余 142px，不溢出。
+
 ## 03 照片墙
 
 右侧无界瀑布流，4 条轨道，每条放全部 19 张再复制一份做无缝循环。
