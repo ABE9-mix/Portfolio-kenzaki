@@ -76,9 +76,10 @@ node server.mjs 8801
 
 - **04 FORM STUDY**：`.feature-media` 左右负边距出血到视口两边（`calc(var(--edge) * -1)`），纵向 16% → 版面底边，`object-fit: cover`。
   图片走 `srcset`：`hero-machine.webp`(1400w) + `hero-machine@2x.webp`(2600w)，源图 2699×1552 直接用 lanczos 缩，不再二次压缩。
-- **05 CONTACT**：`.pf-band` 底部通栏图（`--band: clamp(210px, 40vh, 400px)`），
-  上缘用 `linear-gradient` 融进 `#0a0a09`，四缘用 `radial-gradient` 羽化，避免出现照片硬边。
-  窄屏（≤900px）**不显示**——手机上文字本身已经占满一屏，加图会把它顶出视口。
+- **05 CONTACT**：保持纯黑底，不放图。
+- 04 的「无界」：`.feature-media` `top:0; bottom:0` + 左右负边距出血，四条边都不再是矩形：
+  上缘用 `mask-image: linear-gradient(to bottom, transparent 0, #000 26%)` 融进黑卡，下缘贴边，左右已出血到视口外。
+  窄屏重置为普通居中图（`mask-image: none`、`position: relative`）。
 
 ## 03 照片墙
 
