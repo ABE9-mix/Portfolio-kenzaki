@@ -6,7 +6,54 @@
 <title>VENUS — A Study in Surface</title>
 <meta name="description" content="个人品牌介绍：以维纳斯石膏扫描为载体的形式研究。设计理念、作品档案、联系方式。">
 <meta name="theme-color" content="#e5352b">
-<script>document.documentElement.classList.add('js');</script>
+<script>
+document.documentElement.classList.add('js');
+/* 指针能力判定：先无条件给类，只在「确实没有指针设备 / 是触屏」时降级。
+   三条证据一起看：hover:hover、pointer:fine、首次 pointermove 的 pointerType。
+   上一版把效果全包在 @media (hover:hover) and (pointer:fine) and (min-width:901px) 里，
+   窗口窄一点、或触屏笔记本 pointer:fine 不成立，整块规则就被跳过；所以改由 JS 判一次、
+   挂到 <html> 上，CSS 只认类。flank-wide 跟 CSS 的 900px 布局断点同源，只用来决定
+   「要不要启用会改版式的效果」，不决定有没有 hover 反馈。 */
+(function () {
+  var de = document.documentElement;
+  var mqHover = matchMedia('(hover: hover)');
+  var mqFine = matchMedia('(pointer: fine)');
+  var mqMobile = matchMedia('(max-width: 900px)');
+  var sawMouse = false;
+  var sawTouch = false;
+
+  function sync() {
+    // 真的摸过屏就以触摸为准（触屏笔记本常常一边报 hover:hover 一边只有手指），
+    // 之后再收到鼠标移动才切回来。
+    var capable = sawMouse || (!sawTouch && mqHover.matches && mqFine.matches);
+    de.classList.toggle('has-hover', capable);
+    de.classList.toggle('flank-wide', !mqMobile.matches);
+  }
+  sync();
+
+  function onChange() { sync(); }
+  if (mqHover.addEventListener) {
+    mqHover.addEventListener('change', onChange);
+    mqFine.addEventListener('change', onChange);
+    mqMobile.addEventListener('change', onChange);
+  }
+  // 真收到鼠标移动也算：触屏笔记本常常 hover:none / pointer:none
+  addEventListener('pointermove', function (e) {
+    if (e.pointerType && e.pointerType !== 'mouse') return;
+    if (sawMouse && !sawTouch) return;
+    sawMouse = true;
+    sawTouch = false;
+    sync();
+  }, { passive: true });
+  // 手指碰上来就退回常显：细则不能被折叠在摸不到的地方
+  addEventListener('touchstart', function () {
+    if (sawTouch) return;
+    sawTouch = true;
+    sawMouse = false;
+    sync();
+  }, { passive: true });
+})();
+</script>
 <link rel="stylesheet" href="./styles.css">
 <link rel="stylesheet" href="./css/staggered-menu.css">
 <script type="importmap">
@@ -38,19 +85,20 @@
   <section class="panel flank" id="p1">
     <div class="col-l">
       <p class="eyebrow"><b>01</b> Index</p>
-      <p class="t2 top-sub">产品设计 · 工业设计</p>
+      <p class="t2 top-sub"><span class="ts-a">产品设计</span> <i class="ts-dot" aria-hidden="true">·</i> <span class="ts-b">工业设计</span></p>
       <div class="rule"></div>
       <p class="t3 lede">
-        Product designer working<br>between form, code and mechanism.
-        <span>产品设计在读。在形式、代码与机构之间做东西 —— 从栅格与字阶，到单片机与力反馈。</span>
+        <span class="en">Product designer working</span>
+        <span class="en">between form, code and mechanism.</span>
+        <span class="cn">产品设计在读。在形式、代码与机构之间做东西 —— 从栅格与字阶，到单片机与力反馈。</span>
       </p>
     </div>
 
     <div class="col-r">
       <ul class="idx">
-        <li><span class="n">01</span><span>设计理念</span></li>
-        <li><span class="n">02</span><span>作品档案</span></li>
-        <li><span class="n">03</span><span>联系方式</span></li>
+        <li><span class="n">01</span><span class="lb">设计理念</span></li>
+        <li><span class="n">02</span><span class="lb">作品档案</span></li>
+        <li><span class="n">03</span><span class="lb">联系方式</span></li>
       </ul>
       <p class="t4 scroll">Scroll ↓</p>
     </div>
@@ -348,5 +396,6 @@
 <script type="module" src="./js/main.js"></script>
 <script type="module" src="./js/menu.js"></script>
 <script type="module" src="./js/scroll.js"></script>
+<script type="module" src="./js/flank.js"></script>
 </body>
 </html>

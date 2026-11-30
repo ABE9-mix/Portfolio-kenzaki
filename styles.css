@@ -385,6 +385,12 @@ main {
 
 .panel a { pointer-events: auto; }
 
+/* main 整体是 pointer-events:none（让视差和装饰不吃事件），但它会把里面的
+   hover 全部吃掉：实测 li 上 elementFromPoint 落回 BODY、:hover 恒为 false，
+   mouseenter 也永远不来。01 索引 / 02 细则要做鼠标响应，必须单独恢复命中测试。 */
+#p1 .idx,
+#p2 .rows { pointer-events: auto; }
+
 .eyebrow {
   display: flex;
   align-items: baseline;
@@ -1475,135 +1481,314 @@ body.ready #stage canvas { opacity: 1; scale: 1; }
 }
 
 /* ==========================================================================
-   01 / 02 的鼠标内容（仅指针设备；触屏保持常显的排版）
-   - 01 索引：划过一行 → 序号转主色、短横线展开、文字右移
-   - 02 细则：待机只有大标题；划过整组 → 三条同时展开细则
-   用 #p1 / #p2 提权，压过前面的 .panel.flank 规则
+   01 / 02 的鼠标响应内容（v2）
+   上一版没生效的三个原因，都是实测出来的：
+     ① main { pointer-events: none } —— main 里除 .panel a 之外全部不吃事件；
+        实测 li 上 elementFromPoint 落回 BODY，:hover 恒为 false，mouseenter 也不来。
+        所以规则写得再对也没有触发条件（这条是主因）。
+     ② 全部规则包在 @media (hover:hover) and (pointer:fine) and (min-width:901px) 里；
+        实测窗口 880px 宽时整块被跳过：h3 回到 15px、细则 max-height:none，一点效果都没有。
+     ③ 强调色用了 var(--red)，而页面底色就是 --red —— 序号变红、短横线变红都等于隐形。
+   这一版：
+     · 命中测试：#p1 .idx / #p2 .rows 单独 pointer-events:auto（见上方）；
+     · 开关：<html class="has-hover">，head 内联脚本先判（hover:hover + pointer:fine），
+       首次 pointermove 补证据，触摸时自动退回常显；
+     · 版式：再加 .flank-wide（JS 跟 900px 布局断点同步），只用来决定
+       「要不要启用会改版式的效果」，不参与「有没有 hover 反馈」的判定；
+     · 强调色一律 --paper / 白。
+   没有 has-hover 的时候（触屏、纯键盘、JS 挂了）就是改动前的样子：细则常显。
    ========================================================================== */
-@media (hover: hover) and (pointer: fine) and (min-width: 901px) {
 
-  /* ---------- 01 索引 ---------- */
-  #p1 .idx li {
-    position: relative;
-    padding-left: 0;
-    border-bottom-color: var(--line);
-    transition:
-      color .3s cubic-bezier(.2,.7,.2,1),
-      padding-left .4s cubic-bezier(.2,.7,.2,1),
-      border-bottom-color .3s;
-  }
+/* 副标题里的间隔点：<i> 不加斜体（移动端也在用） */
+#p1 .top-sub i { font-style: normal; }
 
-  #p1 .idx li::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 50%;
-    width: 0;
-    height: 1px;
-    background: var(--red);
-    transform: translateY(-50%);
-    transition: width .42s cubic-bezier(.2,.7,.2,1);
-  }
+/* ---------- 01 副标题：第二视觉层级（比正文大一号半） ---------- */
+html.has-hover.flank-wide #p1 .top-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 .28em;
+  margin: 2px 0 0;
+  font-family: var(--font-cn);
+  font-size: clamp(21px, 1.8vw, 27px);
+  line-height: 1.14;
+  letter-spacing: .1em;
+  font-weight: 500;
+  color: var(--white);
+}
+html.has-hover.flank-wide #p1 .top-sub .ts-a,
+html.has-hover.flank-wide #p1 .top-sub .ts-b {
+  display: inline-block;
+  will-change: translate;
+}
+/* 后半句压暗一档，和前半句拉开，但仍是同一行的第二层级 */
+html.has-hover.flank-wide #p1 .top-sub .ts-b { color: rgba(255, 243, 238, .62); transition: color .34s ease; }
+html.has-hover.flank-wide #p1 .top-sub .ts-dot {
+  color: rgba(255, 243, 238, .38);
+  font-size: .66em;
+  translate: 0 -.14em;
+}
+/* 鼠标横向位置驱动：两半反向轻移，制造一点视差深度（复用的仍是 main.js 的 --px） */
+html.has-hover.flank-wide #p1 .top-sub .ts-a { translate: calc(var(--px, 0) * 5px) 0; }
+html.has-hover.flank-wide #p1 .top-sub .ts-b { translate: calc(var(--px, 0) * -4px) calc(var(--py, 0) * 2px); }
+/* 划过索引：后半句提亮，01 与右栏有了呼应 */
+html.has-hover #p1.is-index .top-sub .ts-b { color: var(--white); }
 
-  #p1 .idx li:hover { padding-left: 20px; border-bottom-color: rgba(255, 243, 238, .34); }
-  #p1 .idx li:hover::before { width: 13px; }
+/* ---------- 01 那条线：长度跟着鼠标走 ---------- */
+html.has-hover.flank-wide #p1 .rule {
+  width: min(100%, calc(200px + var(--px, 0) * 96px));
+  margin: 20px 0 22px;
+  transition: width .4s cubic-bezier(.2, .7, .2, 1);
+}
+html.has-hover.flank-wide #p1.is-index .rule { width: 100%; }
 
-  #p1 .idx .n { transition: color .3s, transform .4s cubic-bezier(.2,.7,.2,1); }
-  #p1 .idx li:hover .n { color: var(--red); }
+/* ---------- 01 简介：英文两行 / 中文一段，拉开层级 ---------- */
+html.has-hover.flank-wide #p1 .lede {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.4;
+  letter-spacing: 0;
+  color: rgba(255, 243, 238, .96);
+}
+html.has-hover.flank-wide #p1 .lede .en {
+  display: block;
+  margin-top: 0;
+  font-family: var(--font-en);
+  font-size: 15.5px;
+  line-height: 1.36;
+  letter-spacing: -.004em;
+  color: rgba(255, 243, 238, .96);
+}
+html.has-hover.flank-wide #p1 .lede .en + .en { margin-top: 0; }
+html.has-hover.flank-wide #p1 .lede .cn {
+  display: block;
+  margin-top: 17px;
+  padding-top: 13px;
+  border-top: 1px solid rgba(255, 247, 243, .18);
+  font-family: var(--font-cn);
+  font-size: 12.5px;
+  line-height: 1.95;
+  letter-spacing: .06em;
+  color: rgba(255, 243, 238, .6);
+}
+/* 中文段的细线跟着索引一起亮一下，别让左栏完全不动 */
+html.has-hover.flank-wide #p1.is-index .lede .cn { border-top-color: rgba(255, 247, 243, .34); }
 
-  /* ---------- 02 细则：折叠 → 展开 ---------- */
-  #p2 .rows li {
-    position: relative;
-    padding: 11px 26px 13px 0;
-    border-bottom-color: var(--line);
-    transition: border-bottom-color .3s;
-  }
-
-  /* 待机态的「可展开」提示：右上角一个细＋，展开时转成－ */
-  #p2 .rows li::after {
-    content: '';
-    position: absolute;
-    right: 2px;
-    top: calc(50% - 5px);
-    width: 11px;
-    height: 11px;
-    background:
-      linear-gradient(currentColor, currentColor) center / 11px 1px no-repeat,
-      linear-gradient(currentColor, currentColor) center / 1px 11px no-repeat;
-    color: rgba(255, 243, 238, .38);
-    transition: rotate .46s cubic-bezier(.22,.75,.22,1), color .3s;
-  }
-
-  #p2 .rows:hover li::after,
-  #p2 .rows:focus-within li::after {
-    rotate: 45deg;
-    color: rgba(255, 243, 238, .22);
-  }
-
-  #p2 .rows li:hover::after { color: var(--red); }
-
-  /* 标题：待机是大字 */
-  #p2 .rows h3 {
-    font-size: clamp(22px, 1.95vw, 30px);
-    line-height: 1.08;
-    letter-spacing: -.022em;
-    transition:
-      font-size .46s cubic-bezier(.22,.75,.22,1),
-      letter-spacing .46s cubic-bezier(.22,.75,.22,1),
-      color .3s;
-  }
-
-  /* 序号：待机弱化 */
-  #p2 .rows .n {
-    font-size: 10px;
-    color: rgba(255, 243, 238, .5);
-    opacity: .8;
-    transition: opacity .34s ease, color .3s;
-  }
-
-  /* 细则正文：默认折叠 */
-  #p2 .rows p {
-    font-size: 13.5px;
-    line-height: 1.62;
-    max-height: 0;
-    opacity: 0;
-    overflow: hidden;
-    margin-top: 0;
-    transition:
-      max-height .48s cubic-bezier(.22,.75,.22,1),
-      opacity .3s ease,
-      margin-top .48s cubic-bezier(.22,.75,.22,1);
-  }
-
-  /* 划过整组 → 三条一起展开 */
-  #p2 .rows:hover h3,
-  #p2 .rows:focus-within h3 {
-    font-size: 15px;
-    letter-spacing: -.005em;
-  }
-
-  #p2 .rows:hover p,
-  #p2 .rows:focus-within p {
-    max-height: 8em;
-    opacity: 1;
-    margin-top: 7px;
-  }
-
-  #p2 .rows:hover .n,
-  #p2 .rows:focus-within .n { opacity: 1; }
-
-  /* 键盘可达：Tab 到列表即展开 */
-  #p2 .rows:focus-visible {
-    outline: 1px dashed rgba(255, 243, 238, .45);
-    outline-offset: 8px;
-  }
-
-  #p2 .rows li:hover { border-bottom-color: rgba(255, 243, 238, .34); }
-  #p2 .rows li:hover .n { color: var(--red); }
-  #p2 .rows li:hover h3 { color: var(--paper); }
+/* ---------- 01 索引：排散 + 划过的三类反馈 ---------- */
+html.has-hover.flank-wide #p1 .idx { margin: 26px 0 0; }
+html.has-hover.flank-wide #p1 .idx li {
+  position: relative;
+  gap: 16px;
+  padding: 17px 0 18px;
+  border-bottom: 1px solid rgba(255, 247, 243, .16);
+  font-size: 14px;
+  letter-spacing: .12em;
+  color: rgba(255, 243, 238, .8);
+  transition:
+    padding-left .42s cubic-bezier(.2, .7, .2, 1),
+    color .3s ease,
+    border-bottom-color .3s ease;
+}
+/* 短横线：划过时从 0 长到 14px（白线，红底上红的是看不见的） */
+html.has-hover.flank-wide #p1 .idx li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 0;
+  height: 1px;
+  background: var(--paper);
+  transform: translateY(-50%);
+  transition: width .42s cubic-bezier(.2, .7, .2, 1), opacity .3s;
+  opacity: .35;
+}
+html.has-hover.flank-wide #p1 .idx li .n {
+  font-size: 10px;
+  letter-spacing: .14em;
+  color: rgba(255, 243, 238, .48);
+  transition: color .3s ease, translate .42s cubic-bezier(.2, .7, .2, 1);
+}
+html.has-hover.flank-wide #p1 .idx li .lb {
+  transition: color .3s ease, letter-spacing .42s cubic-bezier(.2, .7, .2, 1);
 }
 
+html.has-hover.flank-wide #p1 .idx li.is-hot,
+html.has-hover.flank-wide #p1 .idx li:hover {
+  padding-left: 20px;
+  color: var(--white);
+  border-bottom-color: rgba(255, 247, 243, .42);
+}
+html.has-hover.flank-wide #p1 .idx li.is-hot::before,
+html.has-hover.flank-wide #p1 .idx li:hover::before { width: 14px; opacity: 1; }
+html.has-hover.flank-wide #p1 .idx li.is-hot .n,
+html.has-hover.flank-wide #p1 .idx li:hover .n { color: var(--white); translate: 0 -1px; }
+html.has-hover.flank-wide #p1 .idx li.is-hot .lb,
+html.has-hover.flank-wide #p1 .idx li:hover .lb { letter-spacing: .16em; }
+
+
+/* ==========================================================================
+   02 设计理念：待机大标题 → 划过整组三条一起展开
+   ========================================================================== */
+html.has-hover.flank-wide #p2 .rows {
+  margin: 0;
+  border-top: 1px solid rgba(255, 247, 243, .3);
+}
+html.has-hover.flank-wide #p2 .rows li {
+  position: relative;
+  grid-template-columns: 26px 1fr;
+  gap: 0 16px;
+  padding: 24px 24px 26px 0;
+  border-bottom: 1px solid rgba(255, 247, 243, .22);
+  cursor: default;
+  transition:
+    padding .5s cubic-bezier(.22, .75, .22, 1),
+    background-color .32s ease,
+    border-bottom-color .3s ease;
+}
+/* 排散：三条的左侧起跑线错开，别站成一列 */
+html.has-hover.flank-wide #p2 .rows li:nth-child(2) { padding-left: 12px; }
+html.has-hover.flank-wide #p2 .rows li:nth-child(3) { padding-left: 24px; }
+
+/* 待机：中文大标题，细则收起，序号退到后面 */
+html.has-hover.flank-wide #p2 .rows h3 {
+  font-family: var(--font-cn);
+  font-size: clamp(26px, 2.4vw, 34px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -.012em;
+  color: var(--white);
+  transition:
+    font-size .5s cubic-bezier(.22, .75, .22, 1),
+    letter-spacing .5s cubic-bezier(.22, .75, .22, 1),
+    color .3s ease;
+}
+html.has-hover.flank-wide #p2 .rows .n {
+  padding-top: .62em;
+  font-size: 11px;
+  letter-spacing: .12em;
+  color: rgba(255, 243, 238, .68);
+  transition: color .3s ease, opacity .3s ease;
+  opacity: .9;
+}
+html.has-hover.flank-wide #p2 .rows p {
+  max-height: 0;
+  margin-top: 0;
+  overflow: hidden;
+  opacity: 0;
+  font-family: var(--font-cn);
+  font-size: 13px;
+  line-height: 1.75;
+  letter-spacing: .02em;
+  color: rgba(255, 243, 238, .66);
+  transition:
+    max-height .5s cubic-bezier(.22, .75, .22, 1),
+    margin-top .5s cubic-bezier(.22, .75, .22, 1),
+    opacity .3s ease;
+}
+
+/* 展开：标题收到正文尺度，行距压缩，三条同时出细则（总高度基本不变，不跳版） */
+html.has-hover.flank-wide #p2 .rows.is-open li,
+html.has-hover.flank-wide #p2 .rows:hover li,
+html.has-hover.flank-wide #p2 .rows:focus-within li {
+  padding-top: 12px;
+  padding-bottom: 14px;
+  padding-left: 0;
+}
+html.has-hover.flank-wide #p2 .rows.is-open h3,
+html.has-hover.flank-wide #p2 .rows:hover h3,
+html.has-hover.flank-wide #p2 .rows:focus-within h3 {
+  font-size: 15px;
+  letter-spacing: .01em;
+}
+html.has-hover.flank-wide #p2 .rows.is-open p,
+html.has-hover.flank-wide #p2 .rows:hover p,
+html.has-hover.flank-wide #p2 .rows:focus-within p {
+  max-height: 8em;
+  margin-top: 8px;
+  opacity: 1;
+}
+html.has-hover.flank-wide #p2 .rows.is-open .n,
+html.has-hover.flank-wide #p2 .rows:hover .n,
+html.has-hover.flank-wide #p2 .rows:focus-within .n { opacity: 1; color: rgba(255, 243, 238, .8); }
+
+/* 单条自己的反馈：底色微亮 + 底线加白 + 序号转白 + 右侧短竖标记 */
+html.has-hover.flank-wide #p2 .rows li::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  width: 1px;
+  height: 0;
+  background: var(--paper);
+  transform: translateY(-50%);
+  opacity: 0;
+  transition: height .42s cubic-bezier(.2, .7, .2, 1), opacity .3s ease;
+}
+html.has-hover.flank-wide #p2 .rows li.is-hot,
+html.has-hover.flank-wide #p2 .rows li:hover {
+  background-color: rgba(255, 255, 255, .07);
+  border-bottom-color: rgba(255, 247, 243, .46);
+}
+html.has-hover.flank-wide #p2 .rows li.is-hot::after,
+html.has-hover.flank-wide #p2 .rows li:hover::after { height: 18px; opacity: 1; }
+html.has-hover.flank-wide #p2 .rows li.is-hot .n,
+html.has-hover.flank-wide #p2 .rows li:hover .n { color: var(--white); }
+html.has-hover.flank-wide #p2 .rows li.is-hot h3,
+html.has-hover.flank-wide #p2 .rows li:hover h3 { color: var(--white); }
+/* 细则高亮：划过哪一条，哪一条的说明文字提亮（0.66 → 0.92） */
+html.has-hover.flank-wide #p2 .rows li.is-hot p,
+html.has-hover.flank-wide #p2 .rows li:hover p { color: rgba(255, 243, 238, .92); }
+
+/* 键盘：Tab 到列表即展开，给一圈虚框 */
+html.has-hover.flank-wide #p2 .rows:focus-visible {
+  outline: 1px dashed rgba(255, 247, 243, .45);
+  outline-offset: 10px;
+}
+html.has-hover.flank-wide #p1 .idx:focus-visible {
+  outline: 1px dashed rgba(255, 247, 243, .4);
+  outline-offset: 8px;
+}
+
+
+/* 窄窗口（≤900 的竖排版式）：不做改版式的效果，但鼠标反馈照样要有 ——
+   只动颜色/底色，不动尺寸，竖排那套一屏高不会被撑开。
+   （上一版到这一步就整块失效了，这正是要修的地方。） */
+html.has-hover:not(.flank-wide) #p1 .idx li .n,
+html.has-hover:not(.flank-wide) #p1 .idx li .lb { transition: color .3s ease; }
+html.has-hover:not(.flank-wide) #p1 .idx li.is-hot,
+html.has-hover:not(.flank-wide) #p1 .idx li:hover,
+html.has-hover:not(.flank-wide) #p1 .idx li.is-hot .lb,
+html.has-hover:not(.flank-wide) #p1 .idx li:hover .lb { color: var(--white); }
+html.has-hover:not(.flank-wide) #p1 .idx li.is-hot .n,
+html.has-hover:not(.flank-wide) #p1 .idx li:hover .n { color: var(--white); }
+html.has-hover:not(.flank-wide) #p2 .rows li { transition: background-color .3s ease; }
+html.has-hover:not(.flank-wide) #p2 .rows li.is-hot,
+html.has-hover:not(.flank-wide) #p2 .rows li:hover { background-color: rgba(255, 255, 255, .055); }
+html.has-hover:not(.flank-wide) #p2 .rows li.is-hot h3,
+html.has-hover:not(.flank-wide) #p2 .rows li:hover h3 { color: var(--white); }
+
 @media (prefers-reduced-motion: reduce) {
-  #p1 .idx li, #p1 .idx li::before, #p1 .idx .n,
-  #p2 .rows h3, #p2 .rows p, #p2 .rows .n { transition: none; }
+  /* 降级：线不再跟鼠标伸缩，但划过索引时长满的那一下还留着 */
+  html.has-hover.flank-wide #p1 .rule { width: 100%; }
+  html.has-hover.flank-wide #p1 .top-sub .ts-a,
+  html.has-hover.flank-wide #p1 .top-sub .ts-b,
+  html.has-hover.flank-wide #p1 .rule,
+  html.has-hover.flank-wide #p1 .lede .cn,
+  html.has-hover.flank-wide #p1 .idx li,
+  html.has-hover.flank-wide #p1 .idx li::before,
+  html.has-hover.flank-wide #p1 .idx li .n,
+  html.has-hover.flank-wide #p1 .idx li .lb,
+  html.has-hover.flank-wide #p2 .rows li,
+  html.has-hover.flank-wide #p2 .rows li::after,
+  html.has-hover.flank-wide #p2 .rows h3,
+  html.has-hover.flank-wide #p2 .rows p,
+  html.has-hover.flank-wide #p2 .rows .n { transition: none; }
+}
+
+/* 移动端（≤900px）：01 的两行英文压回原来的行距，别多撑高度 */
+@media (max-width: 900px) {
+  #p1 .lede .en { display: block; }
+  #p1 .lede .en + .en { margin-top: 0; }
+  #p1 .lede .cn { margin-top: 6px; }
+  #p1 .top-sub i { font-size: 1em; translate: 0; }
 }
